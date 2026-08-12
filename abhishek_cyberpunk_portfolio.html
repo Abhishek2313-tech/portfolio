@@ -1,0 +1,3704 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>ABHISHEK // root@portfolio</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Orbitron:wght@500;700;900&family=Share+Tech+Mono&family=JetBrains+Mono:wght@400;500;700&display=swap" rel="stylesheet">
+<style>
+/* ============================================================
+   CONFIG — TOKENS
+   ============================================================ */
+:root{
+  --bg-void:#05070d;
+  --bg-panel:#0b111c;
+  --bg-panel-2:#0e1626;
+  --line:rgba(77,243,255,0.14);
+  --line-dim:rgba(77,243,255,0.06);
+
+  --cyan:#4df3ff;
+  --cyan-dim:#1c8c99;
+  --magenta:#ff3df0;
+  --amber:#ffb454;
+  --green-ok:#5dff9e;
+  --red-err:#ff5470;
+
+  --accent:var(--cyan);
+  --accent-dim:var(--cyan-dim);
+
+  --text:#d6f3ff;
+  --text-dim:#5f7a90;
+  --text-faint:#3a4c5c;
+
+  --font-display:'Orbitron', sans-serif;
+  --font-mono:'JetBrains Mono', monospace;
+  --font-term:'Share Tech Mono', monospace;
+
+  --radius:2px;
+}
+
+*{ box-sizing:border-box; margin:0; padding:0; }
+html{ scroll-behavior:smooth; }
+body.theme-magenta{ --accent:var(--magenta); --accent-dim:#8a2280; }
+body.theme-amber{ --accent:var(--amber); --accent-dim:#8a6220; }
+body.theme-green{ --accent:var(--green-ok); --accent-dim:#237a4f; }
+
+body{
+  background:var(--bg-void);
+  color:var(--text);
+  font-family:var(--font-mono);
+  min-height:100vh;
+  overflow-x:hidden;
+  line-height:1.6;
+}
+
+::selection{ background:var(--accent); color:#000; }
+
+a{ color:inherit; text-decoration:none; }
+::-webkit-scrollbar{ width:10px; }
+::-webkit-scrollbar-track{ background:var(--bg-void); }
+::-webkit-scrollbar-thumb{ background:var(--accent-dim); border:2px solid var(--bg-void); }
+
+:focus-visible{ outline:2px solid var(--accent); outline-offset:2px; }
+
+@media (prefers-reduced-motion: reduce){
+  *{ animation-duration:0.001ms !important; animation-iteration-count:1 !important; transition-duration:0.001ms !important; scroll-behavior:auto !important; }
+}
+
+/* ============================================================
+   BACKGROUND LAYERS: grid canvas, scanlines, vignette
+   ============================================================ */
+#bg-canvas{
+  position:fixed; inset:0; z-index:0; pointer-events:none;
+}
+.scanlines{
+  position:fixed; inset:0; z-index:1; pointer-events:none;
+  background:repeating-linear-gradient(
+    to bottom,
+    rgba(255,255,255,0.028) 0px,
+    rgba(255,255,255,0.028) 1px,
+    transparent 1px,
+    transparent 3px
+  );
+  mix-blend-mode:overlay;
+}
+.scanline-sweep{
+  position:fixed; left:0; right:0; height:120px; z-index:1; pointer-events:none;
+  background:linear-gradient(to bottom, transparent, rgba(77,243,255,0.05), transparent);
+  animation:sweep 7s linear infinite;
+}
+@keyframes sweep{ 0%{ top:-120px; } 100%{ top:100%; } }
+.vignette{
+  position:fixed; inset:0; z-index:1; pointer-events:none;
+  background:radial-gradient(ellipse at center, transparent 40%, rgba(0,0,0,0.65) 100%);
+}
+.noise-flicker{
+  position:fixed; inset:0; z-index:1; pointer-events:none; opacity:0.02;
+  background:var(--accent); mix-blend-mode:overlay;
+  animation:flicker 6s infinite steps(1);
+}
+@keyframes flicker{
+  0%,92%,100%{ opacity:0.02; } 93%{ opacity:0.08; } 94%{ opacity:0.01; } 95%{ opacity:0.06; }
+}
+
+.content{ position:relative; z-index:2; }
+
+/* ============================================================
+   OSINT WARNING RIBBON (corner badge)
+   ============================================================ */
+.osint-ribbon{
+  position:fixed; top:26px; right:-64px; z-index:60;
+  width:260px; transform:rotate(45deg); transform-origin:center;
+  display:flex; align-items:center; justify-content:center; gap:8px;
+  padding:7px 0;
+  background:repeating-linear-gradient(45deg, #1a1400 0 12px, var(--amber) 12px 24px);
+  color:#000; font-family:var(--font-mono); font-weight:700; font-size:0.62rem; letter-spacing:1.5px;
+  box-shadow:0 6px 18px rgba(0,0,0,0.55), 0 0 0 2px #000;
+  cursor:pointer; user-select:none;
+  transition:filter 0.2s ease;
+}
+.osint-ribbon:hover{ filter:brightness(1.12); }
+.osint-ribbon-icon{ animation:pulse 1.1s ease-in-out infinite; }
+.osint-ribbon-text{ background:rgba(0,0,0,0.72); color:var(--amber); padding:2px 8px; border-radius:2px; }
+
+@media (max-width: 760px){
+  .osint-ribbon{ top:18px; right:-70px; width:230px; font-size:0.56rem; }
+}
+
+/* ============================================================
+   BOOT SCREEN
+   ============================================================ */
+#boot{
+  position:fixed; inset:0; z-index:100; background:#000;
+  display:flex; align-items:center; justify-content:center;
+  font-family:var(--font-term);
+  transition:opacity 0.6s ease, visibility 0.6s ease;
+}
+#boot.hidden{ opacity:0; visibility:hidden; pointer-events:none; }
+#boot-box{ width:min(680px, 92vw); }
+
+/* name-entry prompt */
+#boot-name{
+  display:flex; flex-direction:column; align-items:center; justify-content:center;
+  gap:14px; text-align:center; padding:44px 28px;
+  border:1px solid var(--accent); background:rgba(77,243,255,0.03);
+}
+.boot-name-label{ font-size:0.8rem; letter-spacing:3px; color:var(--accent); }
+#bootNameInput{
+  width:min(320px, 80vw); background:var(--bg-panel); border:1px solid var(--line); color:var(--text);
+  padding:12px 16px; font-family:var(--font-term); font-size:0.9rem; letter-spacing:1px; text-align:center;
+  outline:none; border-radius:4px;
+}
+#bootNameInput:focus{ border-color:var(--accent); }
+.boot-name-sub{ font-size:0.62rem; letter-spacing:1px; color:var(--text-faint); }
+
+/* greeting screen */
+#boot-greet{
+  display:flex; flex-direction:column; align-items:center; justify-content:center;
+  gap:12px; text-align:center; padding:60px 20px;
+}
+.boot-greet-text{
+  font-family:var(--font-display); font-weight:800; font-size:clamp(1.3rem, 5vw, 2.1rem);
+  color:var(--text); letter-spacing:1px;
+}
+.boot-greet-sub{ font-size:0.75rem; letter-spacing:1.5px; color:var(--text-dim); }
+
+/* id card */
+#boot-idcard{ display:flex; align-items:center; justify-content:center; padding:20px; }
+.idcard{
+  width:min(420px, 92vw); border:1px solid var(--accent); border-radius:10px; overflow:hidden;
+  background:linear-gradient(160deg, rgba(14,22,38,0.95), rgba(6,10,18,0.95));
+  box-shadow:0 0 40px -6px var(--accent);
+  animation:idcard-in 0.5s ease;
+}
+@keyframes idcard-in{ from{ opacity:0; transform:translateY(12px) scale(0.97); } to{ opacity:1; transform:translateY(0) scale(1); } }
+.idcard-head{
+  display:flex; justify-content:space-between; align-items:center; padding:12px 16px;
+  background:var(--accent); color:#000; font-family:var(--font-display); font-size:0.7rem; letter-spacing:1.5px;
+}
+.idcard-head-status{ font-family:var(--font-mono); font-weight:700; }
+.idcard-body{ display:flex; gap:18px; padding:20px; }
+.idcard-photo{
+  width:72px; height:72px; flex-shrink:0; border:1px solid var(--line); border-radius:6px;
+  display:flex; align-items:center; justify-content:center; font-size:2rem;
+  background:radial-gradient(circle, rgba(77,243,255,0.12), transparent 70%);
+}
+.idcard-fields{ flex:1; min-width:0; }
+.idcard-row{ display:flex; justify-content:space-between; gap:10px; font-size:0.72rem; padding:5px 0; border-bottom:1px dashed var(--line); }
+.idcard-row:last-child{ border-bottom:none; }
+.idcard-label{ color:var(--text-dim); letter-spacing:1px; text-transform:uppercase; }
+.idcard-value{ color:var(--accent); font-family:var(--font-term); text-align:right; }
+.idcard-barcode{
+  height:26px; margin:0 20px 18px;
+  background:repeating-linear-gradient(90deg, var(--text) 0 2px, transparent 2px 5px, var(--text) 5px 6px, transparent 6px 11px);
+  opacity:0.5;
+}
+
+/* flood text panel */
+#boot-lines{
+  height:280px; overflow-y:hidden; font-size:0.72rem; color:var(--accent);
+  border:1px solid var(--line); padding:10px 14px; background:rgba(0,0,0,0.4);
+}
+#boot-lines div{ margin-bottom:2px; opacity:0.85; white-space:pre; }
+#boot-lines .ok{ color:var(--green-ok); }
+#boot-lines .warn{ color:var(--amber); }
+#boot-lines .major{ color:var(--text); font-weight:700; letter-spacing:1px; }
+.boot-cursor{ display:inline-block; width:8px; height:14px; background:var(--accent); animation:blink 1s step-end infinite; vertical-align:-2px; }
+@keyframes blink{ 50%{ opacity:0; } }
+#boot-bar-track{ margin-top:14px; height:4px; background:var(--line-dim); border:1px solid var(--line); }
+#boot-bar{ height:100%; width:0%; background:var(--accent); box-shadow:0 0 8px var(--accent); transition:width 0.12s linear; }
+#boot-pct{ margin-top:8px; font-size:0.7rem; color:var(--text-dim); letter-spacing:2px; }
+#boot.glitching #boot-box{ animation:boot-glitch 0.15s steps(2) infinite; }
+@keyframes boot-glitch{
+  0%{ transform:translate(0,0); filter:none; }
+  50%{ transform:translate(1px,-1px); filter:hue-rotate(8deg); }
+  100%{ transform:translate(-1px,1px); filter:none; }
+}
+@media (max-width: 640px){
+  #boot-box{ width:94vw; }
+  #boot-lines{ height:52vh; font-size:0.62rem; padding:8px 10px; }
+  #boot-name{ padding:32px 14px; }
+  .boot-greet-text{ font-size:1.3rem; }
+}
+
+/* ============================================================
+   WATCHED WARNING (post-boot flash)
+   ============================================================ */
+.watched-warning{
+  position:fixed; inset:0; z-index:98; display:flex; align-items:center; justify-content:center;
+  background:rgba(10,0,2,0.72); opacity:0; visibility:hidden; pointer-events:none;
+  transition:opacity 0.4s ease, visibility 0.4s ease;
+}
+.watched-warning.show{ opacity:1; visibility:visible; }
+.ww-text{
+  font-family:var(--font-display); font-weight:800; letter-spacing:3px;
+  font-size:clamp(1.3rem, 5vw, 2.4rem); color:var(--red-err);
+  text-shadow:0 0 18px rgba(255,84,112,0.7);
+  animation:ww-jitter 0.12s steps(2) infinite;
+}
+@keyframes ww-jitter{
+  0%{ transform:translate(0,0); } 50%{ transform:translate(1.5px,-1px); } 100%{ transform:translate(-1.5px,1px); }
+}
+
+/* ============================================================
+   AMBIENT TRANSMISSION OVERLAY
+   ============================================================ */
+.transmission-overlay{
+  position:fixed; top:90px; left:18px; z-index:45; width:min(300px, 70vw);
+  background:rgba(5,2,2,0.85); border:1px solid rgba(255,84,112,0.4); border-left:3px solid var(--red-err);
+  padding:12px 14px; font-family:var(--font-term); font-size:0.7rem; color:#ff8fa3;
+  opacity:0; visibility:hidden; transform:translateX(-8px);
+  transition:opacity 0.35s ease, visibility 0.35s ease, transform 0.35s ease;
+  pointer-events:none;
+}
+.transmission-overlay.show{ opacity:1; visibility:visible; transform:translateX(0); }
+.transmission-head{ font-size:0.62rem; letter-spacing:2px; color:var(--red-err); margin-bottom:8px; }
+.transmission-lines div{ margin-bottom:4px; opacity:0.9; }
+
+/* ============================================================
+   CREEPY EYE
+   ============================================================ */
+.creepy-eye{
+  position:fixed; bottom:20px; left:16px; z-index:55; cursor:pointer;
+  filter:drop-shadow(0 0 10px rgba(255,61,90,0.45));
+  touch-action:manipulation; -webkit-tap-highlight-color:transparent;
+}
+.creepy-eye.blink{ animation:eye-blink-fast 0.16s ease; }
+@keyframes eye-blink-fast{
+  0%{ transform:scaleY(1); } 50%{ transform:scaleY(0.05); } 100%{ transform:scaleY(1); }
+}
+#eyeGaze{ transition:transform 0.18s cubic-bezier(.4,0,.2,1); }
+.eye-bubble{
+  position:fixed; bottom:82px; left:16px; z-index:56; max-width:230px;
+  background:rgba(10,3,3,0.94); border:1px solid var(--red-err); color:#ff9fb0;
+  font-family:var(--font-mono); font-size:0.68rem; line-height:1.5; padding:10px 14px; border-radius:4px;
+  opacity:0; transform:translateY(8px); pointer-events:none;
+  transition:opacity 0.4s ease, transform 0.4s ease;
+}
+.eye-bubble.show{ opacity:1; transform:translateY(0); }
+@media (max-width: 640px){
+  .creepy-eye svg{ width:68px; height:42px; }
+  .eye-bubble{ max-width:70vw; bottom:76px; }
+}
+
+/* ============================================================
+   NAV
+   ============================================================ */
+nav{
+  position:sticky; top:0; z-index:50;
+  background:rgba(5,7,13,0.85); backdrop-filter:blur(8px);
+  border-bottom:1px solid var(--line);
+  display:flex; align-items:center; justify-content:space-between;
+  padding:14px 28px;
+}
+.nav-logo{ font-family:var(--font-display); font-weight:700; letter-spacing:2px; color:var(--accent); font-size:0.95rem; }
+.nav-logo span{ color:var(--text-dim); font-family:var(--font-mono); font-weight:400; }
+.nav-links{ display:flex; gap:18px; list-style:none; }
+.nav-links a{
+  font-size:0.72rem; letter-spacing:1.5px; color:var(--text-dim);
+  text-transform:uppercase; position:relative; padding-bottom:3px;
+  transition:color 0.2s ease;
+}
+.nav-links a::before{ content:'0'attr(data-i)' / '; color:var(--accent-dim); }
+.nav-links a:hover, .nav-links a:focus-visible{ color:var(--accent); }
+.nav-links a::after{
+  content:''; position:absolute; left:0; bottom:0; height:1px; width:0;
+  background:var(--accent); transition:width 0.25s ease;
+}
+.nav-links a:hover::after{ width:100%; }
+.nav-status{ font-size:0.65rem; color:var(--green-ok); letter-spacing:1px; display:flex; align-items:center; gap:6px; }
+.nav-status .dot{ width:6px; height:6px; border-radius:50%; background:var(--green-ok); box-shadow:0 0 6px var(--green-ok); animation:pulse 2s ease-in-out infinite; }
+@keyframes pulse{ 0%,100%{ opacity:1; } 50%{ opacity:0.35; } }
+
+.nav-toggle{ display:none; flex-direction:column; gap:4px; background:none; border:none; cursor:pointer; padding:6px; }
+.nav-toggle span{ width:22px; height:2px; background:var(--accent); display:block; }
+
+
+/* ============================================================
+   HERO — CYBERPUNK PROFILE MODULE
+   ============================================================ */
+.hero{
+  min-height:88vh;
+  display:flex;
+  align-items:center;
+  justify-content:center;
+  text-align:left;
+  padding:72px 28px 56px;
+  position:relative;
+  overflow:hidden;
+}
+.hero::before{
+  content:'';
+  position:absolute; top:50%; left:50%;
+  width:1100px; height:900px;
+  transform:translate(-50%,-50%);
+  pointer-events:none; z-index:-1;
+  background:
+    radial-gradient(circle at 72% 48%, rgba(77,243,255,0.13), transparent 34%),
+    radial-gradient(circle at 35% 55%, rgba(255,61,240,0.06), transparent 30%);
+}
+.hero::after{
+  content:'';
+  position:absolute; inset:0; pointer-events:none;
+  background:
+    linear-gradient(90deg, transparent 49.8%, rgba(77,243,255,0.035) 50%, transparent 50.2%),
+    linear-gradient(0deg, transparent 49.8%, rgba(77,243,255,0.025) 50%, transparent 50.2%);
+  background-size:120px 120px;
+  mask-image:linear-gradient(to bottom, transparent, #000 20%, #000 80%, transparent);
+  opacity:.35;
+}
+.hero-inner{
+  width:min(1120px, 100%);
+  display:grid;
+  grid-template-columns:minmax(0,1.08fr) minmax(360px,.82fr);
+  align-items:center;
+  gap:58px;
+}
+.hero-copy{ position:relative; z-index:2; }
+.hero-eyebrow{
+  font-size:0.68rem; letter-spacing:3px; color:var(--text-dim);
+  border:1px solid var(--line); padding:6px 12px; margin-bottom:22px;
+  display:inline-flex; align-items:center; gap:8px;
+  background:rgba(5,7,13,.48);
+}
+.hero h1{
+  font-family:var(--font-display); font-weight:900;
+  font-size:clamp(3rem, 7vw, 6.2rem);
+  letter-spacing:3px; color:var(--text); line-height:.96;
+  position:relative;
+}
+.hero-tagline{
+  margin-top:20px; font-family:var(--font-term);
+  font-size:clamp(0.82rem, 1.8vw, 1.08rem);
+  color:var(--accent); letter-spacing:2.5px; min-height:1.4em;
+}
+.hero-sub{
+  margin-top:18px; color:var(--text-dim); font-size:0.83rem;
+  max-width:650px; line-height:1.8;
+}
+.hero-cta{
+  margin-top:30px; display:flex; gap:12px; flex-wrap:wrap; justify-content:flex-start;
+}
+.hero-profile{
+  position:relative; min-height:500px;
+  display:flex; align-items:center; justify-content:center;
+}
+.profile-frame{
+  position:relative;
+  width:min(390px, 82vw);
+  aspect-ratio:4/5;
+  padding:10px;
+  border:1px solid rgba(77,243,255,.6);
+  background:linear-gradient(145deg, rgba(77,243,255,.07), rgba(255,61,240,.05) 55%, rgba(0,0,0,.5));
+  box-shadow:
+    0 0 0 1px rgba(77,243,255,.08),
+    0 0 35px rgba(77,243,255,.11),
+    22px 22px 0 -20px rgba(255,61,240,.45);
+  transform:rotate(1deg);
+}
+.profile-frame::before,
+.profile-frame::after{
+  content:''; position:absolute; pointer-events:none; z-index:3;
+}
+.profile-frame::before{
+  inset:10px;
+  border:1px solid rgba(255,255,255,.08);
+  box-shadow:inset 0 0 50px rgba(0,0,0,.55);
+}
+.profile-frame::after{
+  left:-16px; right:-16px; top:18%; height:2px;
+  background:linear-gradient(90deg, transparent, var(--accent), transparent);
+  box-shadow:0 0 12px var(--accent);
+  opacity:.65;
+  animation:profile-scan 3.8s ease-in-out infinite;
+}
+@keyframes profile-scan{
+  0%,100%{ transform:translateY(0); opacity:.12; }
+  50%{ transform:translateY(250px); opacity:.75; }
+}
+.profile-photo{
+  width:100%; height:100%; display:block; object-fit:cover;
+  object-position:center 27%;
+  filter:saturate(.78) contrast(1.12) brightness(.82);
+}
+.profile-overlay{
+  position:absolute; inset:10px; z-index:2; pointer-events:none;
+  background:
+    linear-gradient(to bottom, transparent 0 72%, rgba(3,5,10,.9) 100%),
+    repeating-linear-gradient(to bottom, rgba(255,255,255,.035) 0 1px, transparent 1px 4px);
+  mix-blend-mode:screen;
+}
+.profile-corner{
+  position:absolute; z-index:5; color:var(--accent); font-family:var(--font-term);
+  font-size:.58rem; letter-spacing:1px; background:rgba(5,7,13,.82);
+  padding:5px 7px; border:1px solid var(--line);
+}
+.profile-corner.tl{top:-11px;left:-11px}.profile-corner.tr{top:-11px;right:-11px}
+.profile-corner.bl{bottom:-11px;left:-11px}.profile-corner.br{bottom:-11px;right:-11px}
+.profile-id{
+  position:absolute; left:24px; right:24px; bottom:22px; z-index:6;
+  display:flex; justify-content:space-between; align-items:flex-end; gap:12px;
+  padding-top:15px; border-top:1px solid rgba(77,243,255,.25);
+  font-family:var(--font-term);
+}
+.profile-id-main{ color:var(--text); font-size:.78rem; letter-spacing:1.5px; }
+.profile-id-sub{ color:var(--accent); font-size:.6rem; margin-top:4px; letter-spacing:1px; }
+.profile-status{
+  display:flex; align-items:center; gap:6px; color:var(--green-ok);
+  font-size:.58rem; letter-spacing:1px; white-space:nowrap;
+}
+.profile-status i{ width:6px; height:6px; border-radius:50%; background:var(--green-ok); box-shadow:0 0 8px var(--green-ok); }
+.profile-readout{
+  position:absolute; right:-30px; top:18%; z-index:7;
+  width:126px; padding:10px 12px;
+  border:1px solid var(--line); background:rgba(5,7,13,.86);
+  font-family:var(--font-term); font-size:.55rem; line-height:1.8;
+  color:var(--text-dim); box-shadow:0 0 20px rgba(77,243,255,.08);
+}
+.profile-readout b{ color:var(--accent); font-weight:400; }
+.profile-orbit{
+  position:absolute; width:430px; height:430px; border:1px dashed rgba(77,243,255,.16);
+  border-radius:50%; transform:rotate(-18deg); pointer-events:none;
+}
+.profile-orbit::before{
+  content:''; position:absolute; width:7px; height:7px; border-radius:50%;
+  background:var(--magenta); box-shadow:0 0 14px var(--magenta);
+  top:12%; left:8%;
+}
+@media (max-width: 820px){
+  .hero{ text-align:center; padding-top:55px; }
+  .hero-inner{ grid-template-columns:1fr; gap:42px; }
+  .hero-copy{ display:flex; flex-direction:column; align-items:center; }
+  .hero-sub{ max-width:620px; }
+  .hero-cta{ justify-content:center; }
+  .hero-profile{ min-height:430px; }
+  .profile-frame{ width:min(350px,82vw); }
+  .profile-readout{ right:-4px; }
+  .profile-orbit{ width:390px; height:390px; }
+}
+@media (max-width: 520px){
+  .hero{ padding-left:16px; padding-right:16px; }
+  .hero-profile{ min-height:390px; }
+  .profile-frame{ width:min(315px,84vw); }
+  .profile-readout{ display:none; }
+  .profile-orbit{ width:340px; height:340px; }
+}
+
+/* ============================================================
+   HERO
+   ============================================================ */
+.hero{
+  min-height:88vh; display:flex; flex-direction:column; align-items:center; justify-content:center;
+  text-align:center; padding:40px 20px; position:relative;
+}
+.hero::before{
+  content:''; position:absolute; top:50%; left:50%; width:900px; height:900px;
+  transform:translate(-50%,-50%); pointer-events:none; z-index:-1;
+  background:radial-gradient(circle, rgba(77,243,255,0.08), transparent 60%);
+}
+.hero-eyebrow{
+  font-size:0.7rem; letter-spacing:4px; color:var(--text-dim);
+  border:1px solid var(--line); padding:5px 14px; margin-bottom:22px;
+  display:inline-flex; align-items:center; gap:8px;
+}
+.hero-eyebrow .dot{ width:5px; height:5px; background:var(--accent); border-radius:50%; box-shadow:0 0 6px var(--accent); }
+
+.hero h1{
+  font-family:var(--font-display); font-weight:900;
+  font-size:clamp(2.6rem, 9vw, 6.2rem);
+  letter-spacing:2px; color:var(--text); line-height:1;
+  position:relative;
+}
+.glitch{ position:relative; display:inline-block; }
+.glitch::before, .glitch::after{
+  content:attr(data-text); position:absolute; left:0; top:0; width:100%; overflow:hidden;
+  background:var(--bg-void);
+}
+.glitch::before{ color:var(--magenta); clip-path:inset(0 0 92% 0); animation:glitch-top 4.5s infinite linear; }
+.glitch::after{ color:var(--cyan); clip-path:inset(92% 0 0 0); animation:glitch-bot 4.5s infinite linear; }
+@keyframes glitch-top{
+  0%,88%,100%{ transform:translate(0,0); opacity:0; }
+  89%{ transform:translate(-3px,-1px); opacity:0.85; }
+  90%{ transform:translate(3px,1px); opacity:0.85; }
+  91%{ opacity:0; }
+}
+@keyframes glitch-bot{
+  0%,90%,100%{ transform:translate(0,0); opacity:0; }
+  91%{ transform:translate(3px,1px); opacity:0.85; }
+  92%{ transform:translate(-3px,0); opacity:0.85; }
+  93%{ opacity:0; }
+}
+
+.hero-tagline{
+  margin-top:22px; font-family:var(--font-term); font-size:clamp(0.85rem, 2vw, 1.15rem);
+  color:var(--accent); letter-spacing:3px; min-height:1.4em;
+}
+.hero-tagline .cursor{ display:inline-block; width:9px; height:1em; background:var(--accent); vertical-align:-3px; animation:blink 1s step-end infinite; margin-left:2px; }
+
+.hero-sub{ margin-top:20px; color:var(--text-dim); font-size:0.85rem; max-width:560px; }
+
+.hero-cta{ margin-top:34px; display:flex; gap:16px; flex-wrap:wrap; justify-content:center; }
+.btn{
+  font-family:var(--font-mono); font-size:0.75rem; letter-spacing:1.5px; text-transform:uppercase;
+  padding:13px 26px; border:1px solid var(--accent); border-radius:6px; color:var(--accent); background:transparent;
+  cursor:pointer; position:relative; transition:all 0.25s ease;
+}
+.btn:hover, .btn:focus-visible{ background:var(--accent); color:#000; box-shadow:0 4px 26px -4px var(--accent); transform:translateY(-2px); }
+.btn.ghost{ border-color:var(--line); color:var(--text-dim); }
+.btn.ghost:hover{ background:var(--bg-panel-2); color:var(--text); box-shadow:none; border-color:var(--accent-dim); }
+
+.scroll-hint{ position:absolute; bottom:18px; left:50%; transform:translateX(-50%); font-size:0.65rem; color:var(--text-faint); letter-spacing:2px; }
+.scroll-hint::after{ content:''; display:block; width:1px; height:26px; background:var(--text-faint); margin:8px auto 0; animation:scrolldown 1.8s ease-in-out infinite; }
+@keyframes scrolldown{ 0%{ transform:scaleY(0); opacity:0; } 40%{ transform:scaleY(1); opacity:1; } 100%{ transform:scaleY(1); opacity:0; } }
+
+/* ============================================================
+   SYSTEM STATS STRIP
+   ============================================================ */
+.stats{
+  display:grid; grid-template-columns:repeat(4, 1fr);
+  border-top:1px solid var(--line); border-bottom:1px solid var(--line);
+}
+.stat{
+  padding:20px 12px; text-align:center; border-right:1px solid var(--line);
+}
+.stat:last-child{ border-right:none; }
+.stat-label{ font-size:0.62rem; letter-spacing:2px; color:var(--text-dim); text-transform:uppercase; }
+.stat-value{ font-family:var(--font-display); font-size:clamp(1.1rem,3vw,1.7rem); color:var(--accent); margin-top:6px; }
+
+/* ============================================================
+   SECTION SHARED
+   ============================================================ */
+section{ padding:100px 24px; max-width:1080px; margin:0 auto; }
+.section-head{ display:flex; align-items:baseline; gap:14px; margin-bottom:44px; }
+.section-tag{ font-size:0.7rem; color:var(--accent-dim); letter-spacing:2px; }
+.section-head h2{ font-family:var(--font-display); font-size:clamp(1.4rem,3.4vw,2rem); letter-spacing:1px; color:var(--text); }
+.section-rule{ flex:1; height:1px; background:var(--line); }
+
+/* ============================================================
+   ABOUT — terminal card
+   ============================================================ */
+.term-card{
+  background:linear-gradient(160deg, rgba(14,22,38,0.9), rgba(11,17,28,0.75));
+  backdrop-filter:blur(10px);
+  border:1px solid var(--line); border-radius:8px; overflow:hidden;
+  box-shadow:0 0 0 1px rgba(0,0,0,0.4), 0 24px 70px -24px rgba(77,243,255,0.14);
+}
+.term-titlebar{
+  display:flex; align-items:center; gap:8px; padding:10px 14px;
+  border-bottom:1px solid var(--line); background:var(--bg-panel-2);
+}
+.term-titlebar .tb-dot{ width:10px; height:10px; border-radius:50%; }
+.tb-dot.r{ background:#ff5f56; } .tb-dot.y{ background:#ffbd2e; } .tb-dot.g{ background:#27c93f; }
+.term-titlebar .tb-label{ margin-left:10px; font-size:0.68rem; color:var(--text-dim); letter-spacing:1px; }
+.term-body{ padding:24px; font-family:var(--font-term); font-size:0.9rem; }
+.term-body .ln{ margin-bottom:10px; color:var(--text); }
+.term-body .prompt{ color:var(--accent); }
+.term-body .cmt{ color:var(--text-dim); }
+.term-body .val{ color:var(--amber); }
+.about-tags{ display:flex; flex-wrap:wrap; gap:8px; margin-top:16px; }
+.about-tags span{ font-size:0.68rem; border:1px solid var(--line); padding:4px 10px; color:var(--text-dim); }
+
+.osint-card{
+  margin-top:22px; padding:20px 22px; border:1px solid rgba(255,180,84,0.35);
+  border-left:4px solid var(--amber);
+  background:repeating-linear-gradient(135deg, rgba(255,180,84,0.05) 0 10px, rgba(255,180,84,0.02) 10px 20px);
+}
+.osint-card-head{
+  display:flex; align-items:center; gap:10px; font-family:var(--font-mono); font-weight:700;
+  font-size:0.75rem; letter-spacing:1.5px; color:var(--amber); margin-bottom:10px;
+}
+.osint-card-icon{ animation:pulse 1.2s ease-in-out infinite; }
+.osint-card p{ font-size:0.8rem; color:var(--text-dim); margin-bottom:8px; }
+.osint-card-footnote{ font-size:0.68rem !important; color:var(--text-faint) !important; font-style:italic; }
+
+/* ============================================================
+   IGRUS
+   ============================================================ */
+.igrus-intro{ font-size:0.9rem; color:var(--text-dim); max-width:640px; margin-bottom:32px; }
+
+.hero-assist-row{ display:grid; grid-template-columns:repeat(3, 1fr); gap:18px; margin-bottom:56px; }
+.hero-assist-card{
+  border:1px solid var(--line); border-radius:8px; padding:26px 18px; text-align:center;
+  background:linear-gradient(160deg, rgba(14,22,38,0.7), rgba(11,17,28,0.4));
+}
+.ha-name{ font-family:var(--font-display); font-size:1.3rem; letter-spacing:1px; color:var(--text-dim); }
+.ha-owner{ margin-top:6px; font-size:0.7rem; letter-spacing:1.5px; color:var(--text-faint); text-transform:uppercase; }
+.ha-bar{ height:2px; margin-top:16px; background:var(--line); }
+.hero-assist-card.ha-mine{ border-color:var(--accent-dim); box-shadow:0 0 30px -10px var(--accent); }
+.hero-assist-card.ha-mine .ha-name{ color:var(--accent); }
+.hero-assist-card.ha-mine .ha-bar{ background:var(--accent); box-shadow:0 0 8px var(--accent); }
+
+.igrus-panel{ display:grid; grid-template-columns:240px 1fr; gap:44px; align-items:center; margin-bottom:50px; }
+.igrus-core-wrap{ position:relative; width:240px; height:240px; margin:0 auto; }
+.igrus-core-wrap canvas{ display:block; }
+.igrus-core-label{
+  position:absolute; inset:0; display:flex; flex-direction:column; align-items:center; justify-content:center;
+  font-family:var(--font-display); font-weight:700; letter-spacing:2px; color:var(--accent); font-size:1rem;
+  pointer-events:none;
+}
+.igrus-core-label span{ display:block; margin-top:4px; font-family:var(--font-mono); font-size:0.6rem; color:var(--green-ok); letter-spacing:2px; }
+
+.igrus-lede{ font-size:0.92rem; color:var(--text); line-height:1.7; margin-bottom:22px; }
+.igrus-status-grid{ display:grid; grid-template-columns:1fr 1fr; gap:12px; }
+.igrus-stat{
+  border:1px solid var(--line); padding:12px 14px; display:flex; justify-content:space-between; align-items:center;
+  background:rgba(255,255,255,0.015);
+}
+.igrus-stat .label{ font-size:0.65rem; letter-spacing:1px; color:var(--text-dim); text-transform:uppercase; }
+.igrus-stat .value{ font-family:var(--font-term); color:var(--accent); font-size:0.85rem; }
+
+.igrus-capabilities{ display:grid; grid-template-columns:repeat(4, 1fr); gap:18px; margin-bottom:50px; }
+.igrus-cap{ border:1px solid var(--line); border-radius:8px; padding:20px; background:rgba(255,255,255,0.015); }
+.cap-num{ font-family:var(--font-display); font-size:0.7rem; color:var(--accent-dim); }
+.igrus-cap h4{ font-family:var(--font-display); font-size:0.88rem; margin:10px 0 8px; color:var(--text); letter-spacing:0.5px; }
+.igrus-cap p{ font-size:0.76rem; color:var(--text-dim); line-height:1.55; }
+
+.igrus-ask{ border:1px solid var(--line); border-radius:8px; padding:22px 24px; background:rgba(255,255,255,0.015); }
+.igrus-ask-label{ font-size:0.7rem; letter-spacing:1.5px; color:var(--text-dim); text-transform:uppercase; margin-bottom:12px; }
+.igrus-ask-row{ display:flex; align-items:center; gap:10px; font-family:var(--font-term); }
+.igrus-ask-row .p{ color:var(--accent); }
+#igrusAskInput{
+  flex:1; background:transparent; border:none; border-bottom:1px solid var(--line); outline:none;
+  color:var(--text); font-family:var(--font-term); font-size:0.9rem; padding:6px 2px;
+}
+#igrusAskInput:focus{ border-color:var(--accent); }
+.igrus-ask-reply{ margin-top:14px; font-family:var(--font-term); font-size:0.85rem; color:var(--accent); min-height:1.4em; opacity:0; transition:opacity 0.3s ease; }
+.igrus-ask-reply.show{ opacity:1; }
+
+/* ============================================================
+   OS SECTION
+   ============================================================ */
+.os-intro{ font-size:0.9rem; color:var(--text-dim); max-width:600px; margin-bottom:34px; }
+.os-grid{ display:grid; grid-template-columns:1fr 1fr; gap:22px; }
+.os-card{
+  border:1px solid var(--line); border-radius:8px; padding:28px;
+  background:linear-gradient(160deg, rgba(14,22,38,0.75), rgba(11,17,28,0.5));
+}
+.os-card-icon{ font-size:1.8rem; margin-bottom:14px; }
+.os-card h3{ font-family:var(--font-display); font-size:1.15rem; letter-spacing:0.5px; margin-bottom:4px; color:var(--text); }
+.os-card .os-role{ font-size:0.68rem; letter-spacing:1.5px; color:var(--accent); text-transform:uppercase; margin-bottom:14px; }
+.os-card p{ font-size:0.82rem; color:var(--text-dim); margin-bottom:16px; line-height:1.6; }
+.os-specs{ list-style:none; }
+.os-specs li{ font-size:0.75rem; color:var(--text-dim); padding-left:16px; position:relative; margin-bottom:6px; }
+.os-specs li::before{ content:'›'; position:absolute; left:0; color:var(--accent); }
+
+/* ============================================================
+   VAULT
+   ============================================================ */
+.vault-locked{
+  border:1px dashed var(--line); border-radius:8px; padding:50px 24px; text-align:center;
+  background:rgba(255,255,255,0.015);
+}
+.vault-lock-icon{ font-size:2.4rem; margin-bottom:14px; }
+.vault-locked-text{ font-size:0.85rem; color:var(--text-dim); max-width:440px; margin:0 auto 24px; }
+.vault-input-row{ display:flex; gap:10px; justify-content:center; flex-wrap:wrap; }
+#vaultPasswordInput{
+  background:var(--bg-panel); border:1px solid var(--line); color:var(--text); padding:11px 16px;
+  font-family:var(--font-term); font-size:0.85rem; letter-spacing:2px; outline:none; min-width:220px; border-radius:6px;
+}
+#vaultPasswordInput:focus{ border-color:var(--accent); }
+.vault-error{ margin-top:14px; font-size:0.75rem; color:var(--red-err); min-height:1.2em; }
+.vault-error.shake{ animation:shake 0.4s ease; }
+@keyframes shake{
+  0%,100%{ transform:translateX(0); } 25%{ transform:translateX(-6px); } 75%{ transform:translateX(6px); }
+}
+
+.vault-unlocked{ display:none; }
+.vault-unlocked.show{ display:block; animation:vaultReveal 0.6s ease; }
+@keyframes vaultReveal{ from{ opacity:0; transform:translateY(10px); } to{ opacity:1; transform:translateY(0); } }
+.vault-header{
+  text-align:center; font-family:var(--font-display); letter-spacing:1px; color:var(--amber);
+  margin-bottom:30px; font-size:1.05rem;
+}
+.gem-grid{ display:grid; grid-template-columns:repeat(auto-fill, minmax(150px, 1fr)); gap:16px; max-height:640px; overflow-y:auto; padding-right:6px; }
+.gem-card{
+  border:1px solid var(--line); border-radius:8px; padding:22px 16px; text-align:center;
+  background:linear-gradient(160deg, rgba(14,22,38,0.75), rgba(11,17,28,0.5));
+}
+.gem-svg{ width:64px; height:64px; margin:0 auto 12px; display:block; }
+.gem-name{ font-family:var(--font-display); font-size:0.85rem; color:var(--text); margin-bottom:4px; }
+.gem-rarity{ font-size:0.62rem; letter-spacing:1.5px; text-transform:uppercase; color:var(--text-dim); margin-bottom:8px; }
+.gem-note{ font-size:0.72rem; color:var(--text-dim); line-height:1.5; }
+
+@media (max-width: 760px){
+  .hero-assist-row{ grid-template-columns:1fr; }
+  .igrus-panel{ grid-template-columns:1fr; text-align:center; }
+  .igrus-status-grid{ grid-template-columns:1fr 1fr; }
+  .igrus-capabilities{ grid-template-columns:1fr 1fr; }
+  .os-grid{ grid-template-columns:1fr; }
+  .gem-grid{ grid-template-columns:1fr 1fr; }
+  .vault-input-row{ flex-direction:column; align-items:stretch; }
+}
+
+/* ============================================================
+   SKILLS
+   ============================================================ */
+.skills-grid{ display:grid; grid-template-columns:1fr 1fr; gap:22px 40px; }
+.skill{ }
+.skill-top{ display:flex; justify-content:space-between; font-size:0.8rem; margin-bottom:8px; }
+.skill-name{ color:var(--text); letter-spacing:0.5px; }
+.skill-pct{ color:var(--accent); font-family:var(--font-term); }
+.skill-track{ height:8px; background:var(--bg-panel); border:1px solid var(--line); position:relative; overflow:hidden; }
+.skill-fill{
+  height:100%; width:0%; background:linear-gradient(90deg, var(--accent-dim), var(--accent));
+  box-shadow:0 0 10px var(--accent); transition:width 1.2s cubic-bezier(.16,.84,.44,1);
+  position:relative;
+}
+.skill-fill::after{
+  content:''; position:absolute; inset:0;
+  background:repeating-linear-gradient(45deg, rgba(0,0,0,0.15) 0 6px, transparent 6px 12px);
+}
+.skill.in-view .skill-fill{ width:var(--lvl); }
+
+.learning-block{ margin-top:50px; padding-top:34px; border-top:1px dashed var(--line); }
+.learning-label{
+  display:flex; align-items:center; gap:8px; font-size:0.72rem; letter-spacing:2px;
+  text-transform:uppercase; color:var(--amber); margin-bottom:22px;
+}
+.dot-pulse{ width:7px; height:7px; border-radius:50%; background:var(--amber); box-shadow:0 0 8px var(--amber); animation:pulse 1.6s ease-in-out infinite; }
+.skill-learning .skill-fill{ background:linear-gradient(90deg, #8a6220, var(--amber)); box-shadow:0 0 10px var(--amber); }
+.skill-learning .skill-pct{ color:var(--amber); }
+
+/* ============================================================
+   PROJECTS
+   ============================================================ */
+.projects-grid{ display:grid; grid-template-columns:repeat(2, 1fr); gap:22px; }
+.pcard{
+  background:linear-gradient(160deg, rgba(14,22,38,0.85), rgba(11,17,28,0.6));
+  backdrop-filter:blur(8px);
+  border:1px solid var(--line); border-radius:10px; padding:24px;
+  position:relative; overflow:hidden; transition:transform 0.25s ease, border-color 0.25s ease, box-shadow 0.25s ease;
+}
+.pcard::before{
+  content:''; position:absolute; inset:0; opacity:0; pointer-events:none;
+  background:radial-gradient(280px circle at var(--mx,50%) var(--my,50%), rgba(77,243,255,0.12), transparent 60%);
+  transition:opacity 0.3s ease;
+}
+.pcard:hover{ transform:translateY(-4px); border-color:var(--accent-dim); box-shadow:0 16px 40px -18px var(--accent), 0 0 0 1px var(--accent-dim); }
+.pcard:hover::before{ opacity:1; }
+.pcard-top{ display:flex; justify-content:space-between; align-items:flex-start; margin-bottom:14px; }
+.pcard-num{ font-family:var(--font-display); font-size:0.7rem; color:var(--accent-dim); }
+.pcard-status{ font-size:0.6rem; letter-spacing:1px; padding:3px 8px; border:1px solid var(--line); color:var(--text-dim); }
+.pcard h3{ font-family:var(--font-display); font-size:1.05rem; letter-spacing:0.5px; margin-bottom:10px; color:var(--text); }
+.pcard p{ font-size:0.82rem; color:var(--text-dim); margin-bottom:16px; }
+.pcard-tags{ display:flex; flex-wrap:wrap; gap:6px; margin-bottom:16px; }
+.pcard-tags span{ font-size:0.62rem; color:var(--accent); border:1px solid var(--accent-dim); padding:2px 8px; }
+.pcard-link{ font-size:0.72rem; color:var(--accent); letter-spacing:1px; display:inline-flex; align-items:center; gap:6px; }
+.pcard-link:hover{ text-decoration:underline; }
+
+/* ============================================================
+   TERMINAL (interactive)
+   ============================================================ */
+.terminal-wrap{ }
+.terminal{
+  background:#03050a; border:1px solid var(--line); border-radius:8px; overflow:hidden;
+  box-shadow:0 0 40px -10px rgba(77,243,255,0.15) inset, 0 0 0 1px rgba(0,0,0,0.4), 0 30px 80px -30px rgba(77,243,255,0.12);
+}
+#term-output{
+  height:340px; overflow-y:auto; padding:18px 20px; font-family:var(--font-term); font-size:0.85rem;
+}
+#term-output .line{ margin-bottom:6px; white-space:pre-wrap; word-break:break-word; }
+#term-output .in{ color:var(--text); }
+#term-output .in .p{ color:var(--accent); }
+#term-output .out{ color:var(--text-dim); }
+#term-output .err{ color:var(--red-err); }
+#term-output .ok{ color:var(--green-ok); }
+#term-output .hl{ color:var(--amber); }
+.term-inputrow{
+  display:flex; align-items:center; gap:8px; border-top:1px solid var(--line);
+  padding:12px 20px; font-family:var(--font-term);
+}
+.term-inputrow .p{ color:var(--accent); }
+#term-input{
+  flex:1; background:transparent; border:none; outline:none; color:var(--text);
+  font-family:var(--font-term); font-size:0.85rem;
+}
+.term-hint{ margin-top:10px; font-size:0.7rem; color:var(--text-faint); letter-spacing:0.5px; }
+
+/* matrix rain overlay */
+#matrix-overlay{
+  position:fixed; inset:0; z-index:90; background:rgba(0,0,0,0.85); display:none;
+}
+#matrix-overlay.active{ display:block; }
+#matrix-close{
+  position:fixed; top:16px; right:20px; z-index:91; font-family:var(--font-mono); font-size:0.7rem;
+  color:var(--accent); border:1px solid var(--accent); background:transparent; padding:8px 14px; cursor:pointer;
+}
+
+/* ============================================================
+   SECRET SECTION
+   ============================================================ */
+#secret{
+  max-height:0; opacity:0; overflow:hidden; padding-top:0; padding-bottom:0;
+  transition:max-height 0.9s ease, opacity 0.9s ease, padding 0.9s ease;
+}
+body.unlocked #secret{ max-height:900px; opacity:1; padding-top:100px; padding-bottom:100px; }
+.secret-box{
+  border:1px dashed var(--amber); padding:32px; background:rgba(255,180,84,0.04); text-align:center;
+}
+.secret-box h3{ font-family:var(--font-display); color:var(--amber); margin-bottom:12px; letter-spacing:1px; }
+.secret-box p{ color:var(--text-dim); font-size:0.85rem; max-width:520px; margin:0 auto 14px; }
+.secret-code{ font-family:var(--font-term); color:var(--amber); font-size:1.4rem; letter-spacing:4px; margin-top:10px; }
+
+.toast{
+  position:fixed; top:70px; right:20px; z-index:80; background:var(--bg-panel); border:1px solid var(--accent);
+  padding:12px 18px; font-size:0.72rem; letter-spacing:1px; color:var(--accent); transform:translateX(140%);
+  transition:transform 0.4s ease; box-shadow:0 0 20px rgba(77,243,255,0.2);
+}
+.toast.show{ transform:translateX(0); }
+
+/* ============================================================
+   FOOTER
+   ============================================================ */
+footer{
+  border-top:1px solid var(--line); padding:40px 24px; text-align:center;
+  color:var(--text-dim); font-size:0.72rem; letter-spacing:1px;
+}
+.footer-links{ display:flex; justify-content:center; gap:22px; margin-bottom:14px; flex-wrap:wrap; }
+.footer-links a{ color:var(--text-dim); transition:color 0.2s ease; }
+.footer-links a:hover{ color:var(--accent); }
+
+/* ============================================================
+   RESPONSIVE
+   ============================================================ */
+@media (max-width: 760px){
+  .nav-links{
+    position:fixed; top:56px; right:0; height:calc(100vh - 56px); width:min(72vw,300px);
+    background:rgba(5,7,13,0.98); border-left:1px solid var(--line);
+    flex-direction:column; padding:30px 24px; gap:22px;
+    transform:translateX(100%); transition:transform 0.3s ease;
+  }
+  .nav-links.open{ transform:translateX(0); }
+  .nav-status{ display:none; }
+  .nav-toggle{ display:flex; }
+  .skills-grid{ grid-template-columns:1fr; }
+  .projects-grid{ grid-template-columns:1fr; }
+  .stats{ grid-template-columns:repeat(2,1fr); }
+  .stat{ border-bottom:1px solid var(--line); }
+  section{ padding:70px 18px; }
+  #term-output{ height:280px; }
+  #term-input{ font-size:16px; }
+  .dm-sidebar{ position:fixed; top:0; left:0; height:100%; transform:translateX(-100%); z-index:10; }
+  .dm-sidebar.open{ transform:translateX(0); }
+  .dm-main{ margin-left:0 !important; }
+  .dm-topbar-stats{ display:none; }
+  .dm-network{ height:360px !important; }
+}
+
+/* ============================================================
+   DEV MODE — entry button
+   ============================================================ */
+.dev-mode-btn{
+  display:block; margin:0 auto 20px; font-family:var(--font-mono); font-size:0.7rem; letter-spacing:1.5px;
+  color:var(--purple); background:transparent; border:1px solid var(--purple); padding:10px 20px; border-radius:6px;
+  cursor:pointer; transition:all 0.2s ease;
+}
+.dev-mode-btn:hover{ background:var(--purple); color:#000; box-shadow:0 0 20px -2px var(--purple); }
+
+/* ============================================================
+   DEV MODE — shared overlay chrome
+   ============================================================ */
+:root{ --purple:#a855f7; --purple-dim:#5b2e91; }
+.dm-overlay{
+  position:fixed; inset:0; z-index:200; display:none; align-items:center; justify-content:center;
+  background:rgba(4,2,10,0.82); backdrop-filter:blur(10px);
+}
+.dm-overlay.show{ display:flex; }
+
+/* auth box */
+.dm-auth-box{
+  position:relative; width:min(440px, 92vw); border:1px solid var(--purple); border-radius:10px;
+  padding:32px 30px; background:linear-gradient(160deg, rgba(20,10,32,0.95), rgba(6,3,12,0.97));
+  box-shadow:0 0 60px -8px var(--purple), inset 0 0 40px rgba(168,85,247,0.05);
+  font-family:var(--font-term); text-align:center;
+  animation:dm-auth-in 0.4s ease;
+}
+@keyframes dm-auth-in{ from{ opacity:0; transform:scale(0.96); } to{ opacity:1; transform:scale(1); } }
+.dm-auth-box::before{
+  content:''; position:absolute; inset:0; pointer-events:none; border-radius:10px;
+  background:repeating-linear-gradient(to bottom, rgba(255,255,255,0.02) 0 1px, transparent 1px 3px);
+}
+.dm-auth-frame{ font-family:var(--font-display); font-size:1.1rem; letter-spacing:3px; color:var(--purple); text-shadow:0 0 12px var(--purple); }
+.dm-auth-sub{ font-size:0.65rem; letter-spacing:2px; color:var(--text-dim); margin-top:6px; }
+.dm-auth-igrus{ margin-top:20px; font-size:0.72rem; letter-spacing:1px; color:var(--accent); }
+.dm-auth-line{ font-size:0.72rem; color:var(--text-dim); margin-top:6px; }
+.dm-auth-label{ display:block; margin-top:22px; font-size:0.65rem; letter-spacing:2px; color:var(--text-dim); text-align:left; }
+.dm-auth-input{
+  width:100%; margin-top:8px; background:rgba(0,0,0,0.5); border:1px solid var(--purple-dim); color:var(--text);
+  padding:11px 14px; font-family:var(--font-term); font-size:0.9rem; letter-spacing:3px; outline:none; border-radius:4px;
+}
+.dm-auth-input:focus{ border-color:var(--purple); box-shadow:0 0 12px -2px var(--purple); }
+.dm-auth-input.dm-shake{ animation:dm-shake 0.4s ease; border-color:var(--red-err); }
+@keyframes dm-shake{ 0%,100%{ transform:translateX(0); } 25%{ transform:translateX(-6px); } 75%{ transform:translateX(6px); } }
+.dm-auth-btn{ margin-top:16px; width:100%; border-color:var(--purple); color:var(--purple); }
+.dm-auth-btn:hover{ background:var(--purple); color:#000; box-shadow:0 0 20px var(--purple); }
+.dm-auth-status{ margin-top:16px; font-size:0.65rem; letter-spacing:1.5px; color:var(--green-ok); }
+.dm-auth-status.dm-fail{ color:var(--red-err); }
+.dm-auth-error{ margin-top:8px; font-size:0.7rem; color:var(--red-err); min-height:1.1em; }
+.dm-auth-close{
+  position:absolute; top:12px; right:12px; background:none; border:none; color:var(--text-dim);
+  font-size:1rem; cursor:pointer; line-height:1;
+}
+.dm-auth-close:hover{ color:var(--text); }
+
+/* boot */
+.dm-boot-box{ width:min(520px, 92vw); font-family:var(--font-term); }
+.dm-boot-lines{ min-height:220px; font-size:0.8rem; color:var(--purple); }
+.dm-boot-lines div{ margin-bottom:8px; }
+.dm-boot-lines .dm-bar{ color:var(--accent); }
+.dm-boot-lines .dm-final{ color:var(--green-ok); font-weight:700; letter-spacing:1px; margin-top:10px; }
+
+/* ============================================================
+   DEV MODE — full app
+   ============================================================ */
+.dm-app{
+  position:fixed; inset:0; z-index:150; display:none; flex-direction:column;
+  background:#050208; color:var(--text); font-family:var(--font-mono);
+}
+.dm-app.show{ display:flex; }
+.dm-app::before{
+  content:''; position:fixed; inset:0; pointer-events:none; z-index:0;
+  background-image:
+    linear-gradient(rgba(168,85,247,0.05) 1px, transparent 1px),
+    linear-gradient(90deg, rgba(168,85,247,0.05) 1px, transparent 1px);
+  background-size:42px 42px;
+}
+.dm-app::after{
+  content:''; position:fixed; inset:0; pointer-events:none; z-index:1;
+  background:repeating-linear-gradient(to bottom, rgba(255,255,255,0.02) 0 1px, transparent 1px 3px);
+}
+
+.dm-topbar{
+  position:relative; z-index:2; display:flex; align-items:center; gap:20px;
+  padding:12px 20px; border-bottom:1px solid var(--purple-dim); background:rgba(10,5,18,0.8);
+}
+.dm-topbar-title{ font-family:var(--font-display); font-size:0.85rem; letter-spacing:1.5px; color:var(--purple); }
+.dm-topbar-stats{ display:flex; gap:16px; flex-wrap:wrap; font-size:0.62rem; letter-spacing:0.5px; color:var(--text-dim); flex:1; }
+.dm-topbar-stats b{ color:var(--text); font-weight:600; }
+.dm-ok{ color:var(--green-ok) !important; }
+.dm-clock{ font-family:var(--font-term); color:var(--accent); }
+.dm-sidebar-toggle{ display:none; background:none; border:1px solid var(--line); color:var(--text); padding:6px 10px; border-radius:4px; cursor:pointer; }
+.dm-exit-btn{
+  font-family:var(--font-mono); font-size:0.68rem; letter-spacing:1.5px; color:var(--red-err);
+  background:transparent; border:1px solid var(--red-err); padding:7px 14px; border-radius:4px; cursor:pointer;
+}
+.dm-exit-btn:hover{ background:var(--red-err); color:#000; }
+
+.dm-body{ position:relative; z-index:2; flex:1; display:flex; min-height:0; }
+.dm-sidebar{
+  width:200px; flex-shrink:0; border-right:1px solid var(--purple-dim); background:rgba(10,5,18,0.6);
+  display:flex; flex-direction:column; padding:14px 0; overflow-y:auto;
+}
+.dm-nav-item{
+  background:none; border:none; color:var(--text-dim); text-align:left; padding:11px 20px;
+  font-family:var(--font-mono); font-size:0.72rem; letter-spacing:0.5px; cursor:pointer; border-left:2px solid transparent;
+  transition:all 0.15s ease;
+}
+.dm-nav-item:hover{ color:var(--text); background:rgba(168,85,247,0.06); }
+.dm-nav-item.active{ color:var(--purple); border-left-color:var(--purple); background:rgba(168,85,247,0.1); }
+.dm-nav-node7{ color:var(--red-err); margin-top:auto; border-top:1px dashed var(--line); }
+.dm-nav-node7.active{ border-left-color:var(--red-err); color:var(--red-err); background:rgba(255,84,112,0.08); }
+
+.dm-main{ flex:1; overflow-y:auto; padding:32px 36px; }
+.dm-panel{ display:none; animation:dm-panel-in 0.3s ease; }
+.dm-panel.active{ display:block; }
+@keyframes dm-panel-in{ from{ opacity:0; transform:translateY(6px); } to{ opacity:1; transform:translateY(0); } }
+.dm-panel-title{ font-family:var(--font-display); font-size:1.2rem; color:var(--purple); letter-spacing:1px; margin-bottom:6px; }
+.dm-panel-sub{ font-size:0.78rem; color:var(--text-dim); margin-bottom:20px; }
+
+/* dashboard */
+.dm-dash-grid{ display:grid; grid-template-columns:repeat(auto-fit, minmax(150px,1fr)); gap:14px; margin:24px 0; }
+.dm-card{ border:1px solid var(--purple-dim); border-radius:8px; padding:16px; background:rgba(168,85,247,0.04); }
+.dm-card-label{ font-size:0.62rem; letter-spacing:1.5px; color:var(--text-dim); text-transform:uppercase; }
+.dm-card-value{ font-family:var(--font-display); font-size:1.3rem; margin-top:8px; color:var(--text); }
+.dm-meters{ display:flex; flex-direction:column; gap:12px; margin-bottom:28px; }
+.dm-meter{ display:grid; grid-template-columns:90px 1fr 44px; align-items:center; gap:12px; font-size:0.7rem; color:var(--text-dim); }
+.dm-meter-track{ height:8px; background:rgba(255,255,255,0.05); border:1px solid var(--line); }
+.dm-meter-fill{ height:100%; width:var(--v); background:linear-gradient(90deg, var(--purple-dim), var(--purple)); box-shadow:0 0 8px var(--purple); }
+.dm-igrus-panel{ border:1px solid var(--purple-dim); border-radius:8px; padding:18px 20px; background:rgba(168,85,247,0.03); }
+.dm-igrus-head{ font-family:var(--font-display); font-size:0.85rem; color:var(--purple); display:flex; gap:12px; align-items:center; margin-bottom:14px; }
+.dm-igrus-grid{ display:grid; grid-template-columns:repeat(4,1fr); gap:12px; }
+.dm-igrus-grid div{ display:flex; flex-direction:column; gap:4px; font-size:0.62rem; color:var(--text-dim); letter-spacing:1px; }
+.dm-igrus-grid b{ font-family:var(--font-term); color:var(--accent); font-size:0.85rem; }
+
+/* terminal */
+.dm-terminal{ border:1px solid var(--purple-dim); border-radius:8px; overflow:hidden; background:#03010a; }
+.dm-term-output{ height:360px; overflow-y:auto; padding:16px 18px; font-family:var(--font-term); font-size:0.82rem; }
+.dm-term-output div{ margin-bottom:5px; white-space:pre-wrap; }
+.dm-term-output .dm-ok-line{ color:var(--green-ok); }
+.dm-term-output .dm-err-line{ color:var(--red-err); }
+.dm-term-output .dm-hl-line{ color:var(--purple); }
+.dm-term-inputrow{ display:flex; align-items:center; gap:8px; border-top:1px solid var(--purple-dim); padding:10px 16px; }
+.dm-term-prompt{ color:var(--purple); font-family:var(--font-term); font-size:0.8rem; }
+#devTermInput{ flex:1; background:transparent; border:none; outline:none; color:var(--text); font-family:var(--font-term); font-size:0.82rem; }
+
+/* network */
+.dm-network{ position:relative; height:440px; border:1px solid var(--purple-dim); border-radius:8px; background:rgba(168,85,247,0.02); overflow:hidden; }
+.dm-net-svg{ position:absolute; inset:0; width:100%; height:100%; }
+.dm-net-node{
+  position:absolute; transform:translate(-50%,-50%); padding:9px 14px; border:1px solid var(--purple-dim);
+  border-radius:20px; background:rgba(10,5,18,0.9); font-size:0.66rem; letter-spacing:1px; color:var(--text-dim);
+  cursor:pointer; white-space:nowrap; transition:all 0.2s ease;
+}
+.dm-net-node:hover{ border-color:var(--purple); color:var(--text); }
+.dm-net-node.visited{ border-color:var(--accent); color:var(--accent); box-shadow:0 0 12px -2px var(--accent); }
+.dm-net-node.locked{ border-color:var(--red-err); color:var(--red-err); }
+
+/* achievements */
+.dm-achievements{ display:flex; flex-direction:column; gap:10px; }
+.dm-ach-row{ display:flex; align-items:center; gap:12px; border:1px solid var(--line); border-radius:6px; padding:12px 16px; font-size:0.78rem; }
+.dm-ach-row.done{ border-color:var(--green-ok); color:var(--text); background:rgba(93,255,158,0.04); }
+.dm-ach-check{ font-family:var(--font-term); color:var(--text-faint); }
+.dm-ach-row.done .dm-ach-check{ color:var(--green-ok); }
+
+/* experiments */
+.dm-experiments{ display:grid; grid-template-columns:repeat(auto-fit, minmax(200px,1fr)); gap:16px; }
+.dm-exp-card{ border:1px solid var(--purple-dim); border-radius:8px; padding:18px; background:rgba(168,85,247,0.03); }
+.dm-exp-card h4{ font-family:var(--font-display); font-size:0.85rem; color:var(--text); margin-bottom:8px; }
+.dm-exp-card .dm-exp-meta{ font-size:0.62rem; color:var(--text-dim); letter-spacing:1px; line-height:1.8; margin-bottom:12px; }
+.dm-exp-modal{
+  position:fixed; inset:0; z-index:250; display:none; align-items:center; justify-content:center;
+  background:rgba(4,2,10,0.9); backdrop-filter:blur(6px);
+}
+.dm-exp-modal.show{ display:flex; }
+.dm-exp-modal-box{ width:min(560px,92vw); max-height:80vh; overflow:auto; border:1px solid var(--purple); border-radius:10px; padding:24px; background:#0a0512; position:relative; }
+.dm-exp-modal-close{ position:absolute; top:12px; right:12px; background:none; border:none; color:var(--text-dim); font-size:1.1rem; cursor:pointer; }
+
+/* logs */
+.dm-logs{ display:flex; flex-direction:column; gap:10px; }
+.dm-log-entry{ border:1px solid var(--line); border-radius:6px; padding:14px 18px; cursor:pointer; }
+.dm-log-head{ display:flex; justify-content:space-between; font-size:0.78rem; color:var(--purple); }
+.dm-log-body{ display:none; margin-top:10px; font-size:0.76rem; color:var(--text-dim); line-height:1.7; white-space:pre-line; }
+.dm-log-entry.open .dm-log-body{ display:block; }
+
+/* dna */
+.dm-dna-bars{ display:flex; flex-direction:column; gap:12px; margin:24px 0; }
+.dm-dna-row{ display:grid; grid-template-columns:150px 1fr 46px; align-items:center; gap:10px; font-size:0.7rem; color:var(--text-dim); letter-spacing:1px; }
+.dm-dna-track{ height:8px; background:rgba(255,255,255,0.05); border:1px solid var(--line); }
+.dm-dna-fill{ height:100%; width:0%; background:linear-gradient(90deg, var(--purple-dim), var(--purple)); box-shadow:0 0 8px var(--purple); transition:width 1s ease; }
+.dm-dna-result{ font-family:var(--font-display); color:var(--green-ok); font-size:1rem; letter-spacing:1px; opacity:0; transition:opacity 0.4s ease; }
+.dm-dna-result.show{ opacity:1; }
+
+/* stats */
+.dm-stats-grid{ display:grid; grid-template-columns:repeat(auto-fit, minmax(160px,1fr)); gap:14px; }
+
+/* files */
+.dm-files{ font-family:var(--font-term); font-size:0.82rem; }
+.dm-file-row{ padding:5px 0 5px 20px; cursor:pointer; color:var(--text-dim); }
+.dm-file-row:hover{ color:var(--purple); }
+.dm-file-row.dm-file-locked{ color:var(--red-err); }
+.dm-file-folder{ color:var(--accent); margin-top:8px; }
+.dm-file-viewer{ margin-top:20px; border:1px solid var(--purple-dim); border-radius:8px; padding:16px 20px; font-family:var(--font-term); font-size:0.8rem; color:var(--text-dim); min-height:60px; white-space:pre-wrap; }
+
+/* node07 */
+.dm-node7-lock{ max-width:520px; margin:60px auto; text-align:center; }
+.dm-node7-frame{ color:var(--red-err); font-size:0.72rem; text-align:left; white-space:pre; margin-bottom:16px; }
+.dm-node7-sub{ font-size:0.7rem; letter-spacing:2px; color:var(--text-dim); margin-bottom:18px; }
+[data-panel="node07-auth"] .dm-auth-label,
+[data-panel="node07-auth"] .dm-auth-input,
+[data-panel="node07-auth"] .dm-auth-btn{ text-align:left; }
+[data-panel="node07-auth"] .dm-auth-btn{ margin-top:16px; }
+
+[data-panel="node07"]{ background:#000; margin:-32px -36px; padding:60px 36px; min-height:calc(100vh - 60px); }
+.dm-node7-room{ max-width:600px; margin:0 auto; font-family:var(--font-term); }
+.dm-node7-connect div{ margin-bottom:10px; color:var(--red-err); font-size:0.85rem; }
+.dm-node7-message{ font-size:0.95rem; line-height:2; color:var(--text); white-space:pre-line; }
+.dm-node7-igrus{ margin-top:40px; border-top:1px solid var(--purple-dim); padding-top:24px; }
+.dm-node7-igrus-head{ color:var(--purple); font-size:0.78rem; letter-spacing:1.5px; margin-bottom:12px; }
+.dm-node7-igrus-lines div{ margin-bottom:8px; color:var(--text-dim); font-size:0.85rem; }
+
+@media (max-width: 760px){
+  .dm-sidebar-toggle{ display:block; }
+  .dm-main{ padding:22px 18px; }
+  [data-panel="node07"]{ margin:-22px -18px; padding:40px 18px; }
+  .dm-igrus-grid{ grid-template-columns:1fr 1fr; }
+}
+</style>
+</head>
+<body>
+
+<!-- ============================================================
+     BOOT SCREEN
+     ============================================================ -->
+<div id="boot">
+  <div id="boot-box">
+    <div id="boot-name">
+      <div class="boot-name-label">IDENTIFY YOURSELF</div>
+      <input id="bootNameInput" type="text" placeholder="ENTER YOUR NAME" autocomplete="off" spellcheck="false" maxlength="24">
+      <button id="bootNameSubmit" class="btn">Continue</button>
+      <div class="boot-name-sub">press Enter, or leave blank to stay anonymous</div>
+    </div>
+
+    <div id="boot-greet" style="display:none;">
+      <div class="boot-greet-text">WELCOME, <span id="bootGreetName" class="glitch" data-text=""></span></div>
+      <div class="boot-greet-sub">Thank you for visiting.</div>
+    </div>
+
+    <div id="boot-idcard" style="display:none;">
+      <div class="idcard">
+        <div class="idcard-head">
+          <span>IGRUS ACCESS CARD</span>
+          <span class="idcard-head-status">VERIFIED</span>
+        </div>
+        <div class="idcard-body">
+          <div class="idcard-photo">👁</div>
+          <div class="idcard-fields">
+            <div class="idcard-row"><span class="idcard-label">Name</span><span class="idcard-value" id="idcardName">—</span></div>
+            <div class="idcard-row"><span class="idcard-label">Access ID</span><span class="idcard-value" id="idcardId">—</span></div>
+            <div class="idcard-row"><span class="idcard-label">Clearance</span><span class="idcard-value" id="idcardClearance">—</span></div>
+            <div class="idcard-row"><span class="idcard-label">Node</span><span class="idcard-value" id="idcardNode">—</span></div>
+            <div class="idcard-row"><span class="idcard-label">Visitor Type</span><span class="idcard-value" id="idcardType">—</span></div>
+            <div class="idcard-row"><span class="idcard-label">Issued</span><span class="idcard-value" id="idcardIssued">—</span></div>
+          </div>
+        </div>
+        <div class="idcard-barcode"></div>
+      </div>
+    </div>
+
+    <div id="boot-sequence" style="display:none;">
+      <div id="boot-lines"></div>
+      <div id="boot-bar-track"><div id="boot-bar"></div></div>
+      <div id="boot-pct">0%</div>
+    </div>
+  </div>
+</div>
+
+<!-- WATCHED WARNING -->
+<div id="watchedWarning" class="watched-warning">
+  <div class="ww-text">⚠ YOU ARE BEING WATCHED</div>
+</div>
+
+<!-- AMBIENT TRANSMISSION OVERLAY -->
+<div id="transmissionOverlay" class="transmission-overlay">
+  <div class="transmission-head">[ SIGNAL DETECTED ]</div>
+  <div class="transmission-lines" id="transmissionLines"></div>
+</div>
+
+<!-- CREEPY EYE -->
+<div id="creepyEye" class="creepy-eye" aria-hidden="true" role="button" tabindex="0" aria-label="???">
+  <svg viewBox="0 0 120 70" width="90" height="55">
+    <ellipse cx="60" cy="35" rx="56" ry="30" fill="#0a0303" stroke="#3a0a0a" stroke-width="2"/>
+    <g id="eyeGaze">
+      <circle id="eyePupil" cx="60" cy="35" r="16" fill="#1a0000"/>
+      <circle cx="60" cy="35" r="16" fill="none" stroke="#ff3d5a" stroke-width="1.5" opacity="0.6"/>
+      <circle id="eyeIris" cx="60" cy="35" r="7" fill="#ff3d5a"/>
+    </g>
+  </svg>
+</div>
+<div id="eyeBubble" class="eye-bubble"></div>
+
+<!-- Background layers -->
+<canvas id="bg-canvas"></canvas>
+<div class="scanlines"></div>
+<div class="scanline-sweep"></div>
+<div class="noise-flicker"></div>
+<div class="vignette"></div>
+
+<!-- Matrix rain overlay -->
+<div id="matrix-overlay">
+  <button id="matrix-close">[ ESC ] CLOSE</button>
+  <canvas id="matrix-canvas" style="width:100%;height:100%;"></canvas>
+</div>
+
+<div class="toast" id="toast"></div>
+
+<!-- OSINT WARNING RIBBON -->
+<div class="osint-ribbon" id="osintRibbon" role="note" aria-label="OSINT warning">
+  <span class="osint-ribbon-icon">⚠</span>
+  <span class="osint-ribbon-text">OSINT OPERATIVE DETECTED</span>
+</div>
+
+<div class="content">
+
+  <!-- NAV -->
+  <nav>
+    <div class="nav-logo">ABHISHEK<span>.exe</span></div>
+    <button class="nav-toggle" id="navToggle" aria-label="Toggle menu"><span></span><span></span><span></span></button>
+    <ul class="nav-links" id="navLinks">
+      <li><a href="#about" data-i="1">About</a></li>
+      <li><a href="#igrus" data-i="2">IGRUS</a></li>
+      <li><a href="#os" data-i="3">OS</a></li>
+      <li><a href="#skills" data-i="4">Skills</a></li>
+      <li><a href="#projects" data-i="5">Projects</a></li>
+      <li><a href="#terminal" data-i="6">Terminal</a></li>
+      <li><a href="#vault" data-i="7">Vault</a></li>
+    </ul>
+    <div class="nav-status"><span class="dot"></span>SYSTEM ONLINE</div>
+  </nav>
+
+  <!-- HERO -->
+  <header class="hero">
+    <div class="hero-inner">
+      <div class="hero-copy">
+        <div class="hero-eyebrow"><span class="dot"></span>USER PROFILE LOADED // ID: ABH-07</div>
+        <h1 class="glitch" data-text="ABHISHEK">ABHISHEK</h1>
+        <div class="hero-tagline" id="heroTagline"><span class="cursor"></span></div>
+        <p class="hero-sub">Building things that live on the internet — from interactive tools to systems nobody asked for but everybody needed. Tony Stark has JARVIS, Spider-Man has EV, and I have my assistant <span style="color:var(--accent)">IGRUS</span>.</p>
+        <div class="hero-cta">
+          <a href="#projects" class="btn">View_Projects()</a>
+          <a href="#terminal" class="btn ghost">Open_Terminal()</a>
+        </div>
+      </div>
+
+      <div class="hero-profile" aria-label="Abhishek profile image">
+        <div class="profile-orbit"></div>
+        <div class="profile-frame">
+          <img class="profile-photo" src="profile-cyberpunk.jpg" alt="Abhishek — programmer and creator">
+          <div class="profile-overlay"></div>
+          <span class="profile-corner tl">CAM_07 // LIVE</span>
+          <span class="profile-corner tr">CYBER//ID</span>
+          <span class="profile-corner bl">ENCRYPTED</span>
+          <span class="profile-corner br">0xABH</span>
+          <div class="profile-id">
+            <div>
+              <div class="profile-id-main">ABHISHEK</div>
+              <div class="profile-id-sub">PROGRAMMER // CREATOR // BUILDER</div>
+            </div>
+            <div class="profile-status"><i></i>ONLINE</div>
+          </div>
+        </div>
+        <div class="profile-readout">
+          <div><b>BIOSCAN</b> // OK</div>
+          <div>CORE&nbsp;&nbsp;&nbsp;97%</div>
+          <div>NET&nbsp;&nbsp;&nbsp;&nbsp;ONLINE</div>
+          <div>IGRUS&nbsp;&nbsp;LINKED</div>
+          <div>THREAT&nbsp;&nbsp;LOW</div>
+        </div>
+      </div>
+    </div>
+    <div class="scroll-hint">SCROLL</div>
+  </header>
+
+  <!-- SYSTEM STATS -->
+  <div class="stats">
+    <div class="stat"><div class="stat-label">Uptime</div><div class="stat-value" id="statUptime">00:00:00</div></div>
+    <div class="stat"><div class="stat-label">Projects</div><div class="stat-value" id="statProjects">0</div></div>
+    <div class="stat"><div class="stat-label">Languages</div><div class="stat-value" id="statLangs">0</div></div>
+    <div class="stat"><div class="stat-label">Coffee_Consumed</div><div class="stat-value" id="statCoffee">0</div></div>
+  </div>
+
+  <!-- ABOUT -->
+  <section id="about">
+    <div class="section-head"><span class="section-tag">01</span><h2>About Me</h2><div class="section-rule"></div></div>
+    <div class="term-card">
+      <div class="term-titlebar">
+        <span class="tb-dot r"></span><span class="tb-dot y"></span><span class="tb-dot g"></span>
+        <span class="tb-label">about.sh — 80x24</span>
+      </div>
+      <div class="term-body">
+        <div class="ln"><span class="prompt">visitor@site</span>:~$ cat about.txt</div>
+        <div class="ln cmt">// loading profile...</div>
+        <div class="ln">NAME.......: <span class="val">Abhishek</span></div>
+        <div class="ln">ROLE.......: <span class="val">Programmer / Creator / Builder</span></div>
+        <div class="ln">FOCUS......: <span class="val">Python, web dev, automation, side-projects that spiral</span></div>
+        <div class="ln">STATUS.....: <span class="val">Debugging life, one commit at a time</span></div>
+        <div class="ln">MOTTO......: <span class="val">"if it's not broken, add more features"</span></div>
+        <div class="about-tags">
+          <span>#self-taught</span><span>#builds-fast</span><span>#reads-docs</span><span>#ships-things</span>
+        </div>
+      </div>
+    </div>
+
+    <div class="osint-card">
+      <div class="osint-card-head">
+        <span class="osint-card-icon">⚠</span>
+        <span>WARNING — OSINT LEARNER ON PREMISES</span>
+      </div>
+      <p>Currently studying open-source intelligence and ethical hacking fundamentals — reconnaissance methodology, footprinting, and how public information adds up to more than people expect. Strictly for learning, CTFs, and making my own digital footprint smaller.</p>
+      <p class="osint-card-footnote">Assume nothing said here constitutes professional or legal advice. Curiosity levels: elevated.</p>
+    </div>
+  </section>
+
+  <!-- IGRUS -->
+  <section id="igrus">
+    <div class="section-head"><span class="section-tag">02</span><h2>IGRUS</h2><div class="section-rule"></div></div>
+
+    <p class="igrus-intro">Every builder ends up with someone — or something — running things behind the scenes. Turns out that's not just a superhero thing.</p>
+
+    <div class="hero-assist-row">
+      <div class="hero-assist-card">
+        <div class="ha-name">JARVIS</div>
+        <div class="ha-owner">Tony Stark</div>
+        <div class="ha-bar"></div>
+      </div>
+      <div class="hero-assist-card">
+        <div class="ha-name">EV</div>
+        <div class="ha-owner">Spider-Man</div>
+        <div class="ha-bar"></div>
+      </div>
+      <div class="hero-assist-card ha-mine">
+        <div class="ha-name">IGRUS</div>
+        <div class="ha-owner">Abhishek</div>
+        <div class="ha-bar"></div>
+      </div>
+    </div>
+
+    <div class="igrus-panel">
+      <div class="igrus-core-wrap">
+        <canvas id="igrusCore" width="240" height="240" aria-hidden="true"></canvas>
+        <div class="igrus-core-label">IGRUS<span>ONLINE</span></div>
+      </div>
+      <div class="igrus-info">
+        <p class="igrus-lede">Tony Stark has JARVIS. Spider-Man has EV. I have IGRUS — the system quietly running every interactive layer of this site: the boot sequence, the terminal shell, the theming, all of it.</p>
+        <div class="igrus-status-grid">
+          <div class="igrus-stat"><span class="label">Core Sync</span><span class="value" id="igrusSync">98.4%</span></div>
+          <div class="igrus-stat"><span class="label">Threads Active</span><span class="value" id="igrusThreads">12</span></div>
+          <div class="igrus-stat"><span class="label">Latency</span><span class="value" id="igrusLatency">4ms</span></div>
+          <div class="igrus-stat"><span class="label">Mode</span><span class="value">OBSERVE</span></div>
+        </div>
+      </div>
+    </div>
+
+    <div class="igrus-capabilities">
+      <div class="igrus-cap">
+        <span class="cap-num">01</span>
+        <h4>Boot Orchestration</h4>
+        <p>Runs the flood-text startup sequence and synthesizes every blip and sweep you hear on init.</p>
+      </div>
+      <div class="igrus-cap">
+        <span class="cap-num">02</span>
+        <h4>Terminal Shell</h4>
+        <p>Parses every command typed into the terminal below and decides how to respond.</p>
+      </div>
+      <div class="igrus-cap">
+        <span class="cap-num">03</span>
+        <h4>Aesthetic Control</h4>
+        <p>Handles theming, the particle field, grid, and scanlines — the entire visual layer.</p>
+      </div>
+      <div class="igrus-cap">
+        <span class="cap-num">04</span>
+        <h4>OSINT Watch</h4>
+        <p>Keeps the corner ribbon lit so nobody forgets the warning up top.</p>
+      </div>
+    </div>
+
+    <div class="igrus-ask">
+      <div class="igrus-ask-label">Ask IGRUS something</div>
+      <div class="igrus-ask-row">
+        <span class="p">&gt;</span>
+        <input id="igrusAskInput" type="text" placeholder="e.g. who are you?" autocomplete="off" spellcheck="false">
+      </div>
+      <div id="igrusAskReply" class="igrus-ask-reply"></div>
+    </div>
+  </section>
+
+  <!-- OS -->
+  <section id="os">
+    <div class="section-head"><span class="section-tag">03</span><h2>Operating Systems</h2><div class="section-rule"></div></div>
+    <p class="os-intro">Two machines, two jobs. One for building, one for breaking things on purpose.</p>
+    <div class="os-grid" id="osGrid">
+      <!-- injected by JS -->
+    </div>
+  </section>
+
+  <!-- SKILLS -->
+  <section id="skills">
+    <div class="section-head"><span class="section-tag">04</span><h2>Skills</h2><div class="section-rule"></div></div>
+    <div class="skills-grid" id="skillsGrid">
+      <!-- injected by JS -->
+    </div>
+
+    <div class="learning-block">
+      <div class="learning-label"><span class="dot-pulse"></span>Currently learning</div>
+      <div class="skills-grid" id="learningGrid">
+        <!-- injected by JS -->
+      </div>
+    </div>
+  </section>
+
+  <!-- PROJECTS -->
+  <section id="projects">
+    <div class="section-head"><span class="section-tag">05</span><h2>Projects</h2><div class="section-rule"></div></div>
+    <div class="projects-grid" id="projectsGrid">
+      <!-- injected by JS -->
+    </div>
+  </section>
+
+  <!-- TERMINAL -->
+  <section id="terminal">
+    <div class="section-head"><span class="section-tag">06</span><h2>Terminal</h2><div class="section-rule"></div></div>
+    <div class="terminal-wrap">
+      <div class="terminal">
+        <div class="term-titlebar">
+          <span class="tb-dot r"></span><span class="tb-dot y"></span><span class="tb-dot g"></span>
+          <span class="tb-label">guest@portfolio: ~</span>
+        </div>
+        <div id="term-output"></div>
+        <div class="term-inputrow">
+          <span class="p">guest@portfolio:~$</span>
+          <input id="term-input" type="text" autocomplete="off" spellcheck="false" aria-label="Terminal input">
+        </div>
+      </div>
+      <div class="term-hint">30+ commands live in here. Type <b>help</b> for the full list, or <b>neofetch</b> for a system banner. Try to find something you're not supposed to. 👀</div>
+    </div>
+  </section>
+
+  <!-- VAULT -->
+  <section id="vault">
+    <div class="section-head"><span class="section-tag">07</span><h2>Vault</h2><div class="section-rule"></div></div>
+
+    <div class="vault-locked" id="vaultLocked">
+      <div class="vault-lock-icon">🔒</div>
+      <p class="vault-locked-text">This sector is password protected. The password isn't written anywhere on this page — check the terminal above.</p>
+      <div class="vault-input-row">
+        <input id="vaultPasswordInput" type="password" placeholder="ENTER PASSWORD" autocomplete="off" spellcheck="false">
+        <button id="vaultSubmit" class="btn">Unlock</button>
+      </div>
+      <div id="vaultError" class="vault-error"></div>
+    </div>
+
+    <div class="vault-unlocked" id="vaultUnlocked">
+      <div class="vault-header">💎 GEMSTONE COLLECTION — ACCESS GRANTED</div>
+      <div class="gem-grid" id="gemGrid"><!-- injected by JS --></div>
+    </div>
+  </section>
+
+  <!-- SECRET -->
+  <section id="secret">
+    <div class="secret-box">
+      <h3>[ CLASSIFIED SECTOR UNLOCKED ]</h3>
+      <p>Nice. Most visitors never think to try the terminal. You found the hidden layer — that curiosity is basically the whole job description for this site's owner.</p>
+      <p>Here's a completely useless but satisfying reward:</p>
+      <div class="secret-code">ACHIEVEMENT_UNLOCKED: CURIOUS_HUMAN</div>
+    </div>
+  </section>
+
+  <footer>
+    <div class="footer-links">
+      <a href="#" id="linkGithub">GitHub</a>
+      <a href="#" id="linkInstagram">Instagram</a>
+      <a href="#" id="linkLinkedin">LinkedIn</a>
+      <a href="#" id="linkEmail">Email</a>
+    </div>
+    <button id="devModeBtn" class="dev-mode-btn">[ ENTER DEVELOPER MODE ]</button>
+    <div>© <span id="year"></span> Abhishek — compiled with caffeine and stubbornness.</div>
+  </footer>
+
+</div>
+
+<!-- ============================================================
+     DEVELOPER MODE — AUTH GATE
+     ============================================================ -->
+<div id="devAuthOverlay" class="dm-overlay">
+  <div class="dm-auth-box">
+    <button id="devAuthClose" class="dm-auth-close" aria-label="Close">✕</button>
+    <div class="dm-auth-frame">DEVELOPER ACCESS</div>
+    <div class="dm-auth-sub">SECURITY LEVEL: 03</div>
+    <div class="dm-auth-sub">AUTHENTICATION REQUIRED</div>
+    <div class="dm-auth-igrus">IGRUS SECURITY CORE</div>
+    <div class="dm-auth-line">&gt; Elevated developer privileges required.</div>
+    <label class="dm-auth-label" for="devPasswordInput">PASSWORD</label>
+    <input id="devPasswordInput" type="password" class="dm-auth-input" autocomplete="off" spellcheck="false" aria-label="Developer password">
+    <button id="devAuthSubmit" class="btn dm-auth-btn">Authenticate</button>
+    <div class="dm-auth-status" id="devAuthStatus">● WAITING FOR CREDENTIAL</div>
+    <div class="dm-auth-error" id="devAuthError"></div>
+  </div>
+</div>
+
+<!-- DEVELOPER BOOT -->
+<div id="devBootOverlay" class="dm-overlay">
+  <div class="dm-boot-box">
+    <div id="devBootLines" class="dm-boot-lines"></div>
+  </div>
+</div>
+
+<!-- ============================================================
+     DEVELOPER MODE APP
+     ============================================================ -->
+<div id="devModeApp" class="dm-app">
+  <div class="dm-topbar">
+    <button id="devModeToggleSidebar" class="dm-sidebar-toggle" aria-label="Toggle menu">☰</button>
+    <div class="dm-topbar-title">DEV_MODE.exe</div>
+    <div class="dm-topbar-stats">
+      <span>SYSTEM: <b class="dm-ok">ONLINE</b></span>
+      <span>ACCESS: <b>DEVELOPER</b></span>
+      <span>IGRUS: <b class="dm-ok">ACTIVE</b></span>
+      <span>NODE: <b>LOCAL</b></span>
+      <span>SECURITY: <b>LEVEL_03</b></span>
+      <span id="devClock" class="dm-clock">00:00:00</span>
+    </div>
+    <button id="devModeExit" class="dm-exit-btn">EXIT</button>
+  </div>
+
+  <div class="dm-body">
+    <nav class="dm-sidebar" id="devSidebar">
+      <button class="dm-nav-item active" data-panel="dashboard">▣ DASHBOARD</button>
+      <button class="dm-nav-item" data-panel="terminal">⌘ TERMINAL</button>
+      <button class="dm-nav-item" data-panel="network">◈ NETWORK</button>
+      <button class="dm-nav-item" data-panel="achievements">◆ ACHIEVEMENTS</button>
+      <button class="dm-nav-item" data-panel="lab">◉ EXPERIMENT LAB</button>
+      <button class="dm-nav-item" data-panel="logs">▤ DEV LOGS</button>
+      <button class="dm-nav-item" data-panel="dna">🧬 DEVELOPER DNA</button>
+      <button class="dm-nav-item" data-panel="stats">⌁ SYSTEM STATS</button>
+      <button class="dm-nav-item" data-panel="files">▣ FILE SYSTEM</button>
+      <button class="dm-nav-item dm-nav-node7" data-panel="node07-auth">🔐 NODE_07</button>
+    </nav>
+
+    <main class="dm-main" id="devMain">
+
+      <!-- DASHBOARD -->
+      <section class="dm-panel active" data-panel="dashboard">
+        <h2 class="dm-panel-title">Dashboard</h2>
+        <p class="dm-panel-sub">System overview.</p>
+        <div class="dm-dash-grid">
+          <div class="dm-card"><div class="dm-card-label">Developer Status</div><div class="dm-card-value dm-ok">● ONLINE</div></div>
+          <div class="dm-card"><div class="dm-card-label">Current Activity</div><div class="dm-card-value">BUILDING</div></div>
+          <div class="dm-card"><div class="dm-card-label">Projects</div><div class="dm-card-value" id="dmProjCount">0</div></div>
+          <div class="dm-card"><div class="dm-card-label">Technologies</div><div class="dm-card-value" id="dmTechCount">0</div></div>
+          <div class="dm-card"><div class="dm-card-label">Experiments</div><div class="dm-card-value" id="dmExpCount">0</div></div>
+          <div class="dm-card"><div class="dm-card-label">System Version</div><div class="dm-card-value">v1.0.7</div></div>
+        </div>
+        <div class="dm-meters">
+          <div class="dm-meter"><span>CPU</span><div class="dm-meter-track"><div class="dm-meter-fill" style="--v:72%"></div></div><span>72%</span></div>
+          <div class="dm-meter"><span>MEMORY</span><div class="dm-meter-track"><div class="dm-meter-fill" style="--v:61%"></div></div><span>61%</span></div>
+          <div class="dm-meter"><span>NETWORK</span><div class="dm-meter-track"><div class="dm-meter-fill" style="--v:94%"></div></div><span>94%</span></div>
+          <div class="dm-meter"><span>CREATIVITY</span><div class="dm-meter-track"><div class="dm-meter-fill" style="--v:100%"></div></div><span>100%</span></div>
+        </div>
+        <div class="dm-igrus-panel">
+          <div class="dm-igrus-head">IGRUS CORE <span class="dm-ok">● ACTIVE</span></div>
+          <div class="dm-igrus-grid">
+            <div><span>CORE SYNC</span><b>98.4%</b></div>
+            <div><span>THREADS</span><b>12</b></div>
+            <div><span>LATENCY</span><b>4ms</b></div>
+            <div><span>MODE</span><b>OBSERVE</b></div>
+          </div>
+        </div>
+      </section>
+
+      <!-- TERMINAL -->
+      <section class="dm-panel" data-panel="terminal">
+        <h2 class="dm-panel-title">Developer Terminal</h2>
+        <div class="dm-terminal">
+          <div id="devTermOutput" class="dm-term-output"></div>
+          <div class="dm-term-inputrow">
+            <span class="dm-term-prompt">developer@igrus:~$</span>
+            <input id="devTermInput" type="text" autocomplete="off" spellcheck="false" aria-label="Developer terminal input">
+          </div>
+        </div>
+      </section>
+
+      <!-- NETWORK -->
+      <section class="dm-panel" data-panel="network">
+        <h2 class="dm-panel-title">Network System</h2>
+        <p class="dm-panel-sub">Click a node to explore it.</p>
+        <div class="dm-network" id="dmNetwork"></div>
+      </section>
+
+      <!-- ACHIEVEMENTS -->
+      <section class="dm-panel" data-panel="achievements">
+        <h2 class="dm-panel-title">Achievement Log</h2>
+        <div class="dm-achievements" id="dmAchievements"></div>
+      </section>
+
+      <!-- EXPERIMENT LAB -->
+      <section class="dm-panel" data-panel="lab">
+        <h2 class="dm-panel-title">Experiment Lab</h2>
+        <div class="dm-experiments" id="dmExperiments"></div>
+      </section>
+
+      <!-- DEV LOGS -->
+      <section class="dm-panel" data-panel="logs">
+        <h2 class="dm-panel-title">Dev Logs</h2>
+        <div class="dm-logs" id="dmLogs"></div>
+      </section>
+
+      <!-- DEVELOPER DNA -->
+      <section class="dm-panel" data-panel="dna">
+        <h2 class="dm-panel-title">Developer DNA Scan</h2>
+        <button id="dmDnaScanBtn" class="btn">Run Scan</button>
+        <div class="dm-dna-bars" id="dmDnaBars"></div>
+        <div class="dm-dna-result" id="dmDnaResult"></div>
+      </section>
+
+      <!-- SYSTEM STATS -->
+      <section class="dm-panel" data-panel="stats">
+        <h2 class="dm-panel-title">System Stats</h2>
+        <div class="dm-stats-grid" id="dmStatsGrid"></div>
+      </section>
+
+      <!-- FILE SYSTEM -->
+      <section class="dm-panel" data-panel="files">
+        <h2 class="dm-panel-title">File System</h2>
+        <div class="dm-files" id="dmFiles"></div>
+        <div class="dm-file-viewer" id="dmFileViewer">Click a file to view its contents.</div>
+      </section>
+
+      <!-- NODE_07 AUTH -->
+      <section class="dm-panel" data-panel="node07-auth">
+        <div class="dm-node7-lock">
+          <pre class="dm-node7-frame">╔══════════════════════════════════╗
+            NODE_07
+
+        STATUS: LOCKED
+        ACCESS: RESTRICTED
+        CLASSIFICATION: ███████
+╚══════════════════════════════════╝</pre>
+          <div class="dm-node7-sub">SECURE AUTHENTICATION REQUIRED</div>
+          <label for="node07Input" class="dm-auth-label">ACCESS KEY</label>
+          <input id="node07Input" type="password" class="dm-auth-input" autocomplete="off" spellcheck="false">
+          <button id="node07Submit" class="btn dm-auth-btn">Authenticate</button>
+          <div class="dm-auth-error" id="node07Error"></div>
+        </div>
+      </section>
+
+      <!-- NODE_07 -->
+      <section class="dm-panel" data-panel="node07">
+        <div class="dm-node7-room" id="dmNode7Room">
+          <div class="dm-node7-connect" id="dmNode7Connect"></div>
+          <div class="dm-node7-message" id="dmNode7Message" style="display:none;"></div>
+          <div class="dm-node7-igrus" id="dmNode7Igrus" style="display:none;">
+            <div class="dm-node7-igrus-head">IGRUS // SECURE SYSTEM ASSISTANT</div>
+            <div class="dm-node7-igrus-lines" id="dmNode7IgrusLines"></div>
+            <button id="dmReturnHome" class="btn" style="display:none;">Return to Home</button>
+          </div>
+        </div>
+      </section>
+
+    </main>
+  </div>
+</div>
+
+<!-- EXPERIMENT MODAL -->
+<div id="dmExpModal" class="dm-exp-modal">
+  <div class="dm-exp-modal-box">
+    <button id="dmExpModalClose" class="dm-exp-modal-close" aria-label="Close">✕</button>
+    <div id="dmExpModalBody"></div>
+  </div>
+</div>
+
+<script>
+/* ============================================================
+   EDIT THIS CONFIG TO CUSTOMIZE THE SITE
+   ============================================================ */
+const CONFIG = {
+  name: "ABHISHEK",
+  tagline: "PROGRAMMER // CREATOR // BUILDER",
+  startDate: "2024-01-01T00:00:00", // used for the "uptime" counter — set to when you started coding, or whatever you like
+  socials: {
+    github: "https://github.com/yourusername",
+    instagram: "https://instagram.com/yourusername",
+    linkedin: "https://linkedin.com/in/yourusername",
+    email: "mailto:you@example.com"
+  },
+  skills: [
+    { name: "Python", level: 90 },
+    { name: "JavaScript", level: 85 },
+    { name: "HTML", level: 92 },
+    { name: "CSS", level: 88 },
+    { name: "Brainfuck", level: 40 }
+  ],
+  learning: [
+    { name: "Ethical Hacking", level: 55 },
+    { name: "OSINT", level: 60 }
+  ],
+  projects: [
+    {
+      title: "IGRUS AI",
+      desc: "The assistant/system running this very site — boot sequence, terminal shell, theming, all of it.",
+      tags: ["JS", "System Design"],
+      status: "Active",
+      link: "#"
+    },
+    {
+      title: "Terminal Compiler",
+      desc: "A custom terminal and command interpreter built from scratch — parsing, execution, the whole shell experience.",
+      tags: ["Python", "Compilers"],
+      status: "In progress",
+      link: "#"
+    },
+    {
+      title: "Keylogger (Educational)",
+      desc: "A low-level input-hook logger built to understand OS event handling — strictly a learning project on my own machines.",
+      tags: ["Python", "Systems"],
+      status: "Learning",
+      link: "#"
+    },
+    {
+      title: "File Management System",
+      desc: "A tool for organizing, sorting, and cleaning up files automatically — because manual folder management doesn't scale.",
+      tags: ["Python", "Automation"],
+      status: "Active",
+      link: "#"
+    },
+    {
+      title: "This Portfolio",
+      desc: "The site you're looking at right now. Single HTML file, zero frameworks, one interactive terminal.",
+      tags: ["HTML", "CSS", "JS"],
+      status: "Live",
+      link: "#"
+    },
+    {
+      title: "Hotel Booking Software",
+      desc: "A reservation and booking system covering room availability, bookings, and guest management.",
+      tags: ["Python", "Database"],
+      status: "In progress",
+      link: "#"
+    },
+    {
+      title: "Morse ⇄ English Converter",
+      desc: "Translates text to Morse code and back — dots, dashes, and everything in between.",
+      tags: ["Python", "Tools"],
+      status: "Active",
+      link: "#"
+    },
+    {
+      title: "Connect 4",
+      desc: "The classic drop-and-connect grid game, built from scratch with win-condition logic.",
+      tags: ["JS", "Game"],
+      status: "Active",
+      link: "#"
+    },
+    {
+      title: "1v1 Battle",
+      desc: "A head-to-head battle game built for quick matches between two players.",
+      tags: ["JS", "Game"],
+      status: "Active",
+      link: "#"
+    },
+    {
+      title: "Rock Paper Scissors",
+      desc: "The timeless hand-game, digitized — simple rules, surprisingly fun to build.",
+      tags: ["JS", "Game"],
+      status: "Active",
+      link: "#"
+    }
+  ],
+  operatingSystems: [
+    {
+      name: "Kali Linux",
+      role: "Security / OSINT / Practice",
+      desc: "Where the ethical hacking and OSINT learning happens — recon tools, CTF practice, and generally poking at how systems work.",
+      specs: ["Debian-based, rolling release", "Primary tool: the terminal", "Used for: security practice, OSINT"]
+    },
+    {
+      name: "Windows",
+      role: "Daily Driver",
+      desc: "Everyday development, editing, browsing, and general use. The machine that actually gets things shipped.",
+      specs: ["Dev environment", "Media & video editing", "General day-to-day use"]
+    }
+  ],
+  vault: {
+    password: "IGRUS7",
+    gems: [
+      { name: "Aquamarine", color: "#7fd8d8", glow: "#bff5f0", rarity: "Uncommon", note: "Pale blue-green beryl, like frozen tropical water." },
+      { name: "Red Coral", color: "#ff4d4d", glow: "#ff9999", rarity: "Rare", note: "Organic gem formed by marine coral colonies." },
+      { name: "Agate", color: "#a67b5b", glow: "#d9b98c", rarity: "Common", note: "Banded chalcedony — no two slices ever match." },
+      { name: "Lepidolite", color: "#b98fce", glow: "#e3c9f0", rarity: "Uncommon", note: "Lilac mica-rich mineral, often flecked with silver." },
+      { name: "Light Blue Lapis", color: "#4f86c6", glow: "#9dc3ea", rarity: "Rare", note: "A softer, paler cousin of classic royal lapis." },
+      { name: "Cat's Eye", color: "#c9a227", glow: "#f0d97a", rarity: "Epic", note: "Chrysoberyl with a sharp band of light down the middle." },
+      { name: "Onyx", color: "#141414", glow: "#4a4a4a", rarity: "Common", note: "Deep black banded chalcedony, polished to a mirror finish." },
+      { name: "Clear Quartz", color: "#e8f7ff", glow: "#ffffff", rarity: "Common", note: "The all-purpose crystal — clean, clear, endlessly common." },
+      { name: "Sunstone", color: "#ff9d42", glow: "#ffcf94", rarity: "Uncommon", note: "Feldspar with tiny metallic inclusions that catch the light." },
+      { name: "Carnelian", color: "#d9482b", glow: "#ff8f66", rarity: "Uncommon", note: "Warm reddish-orange chalcedony, a favorite in ancient seals." },
+      { name: "Navy Lapis", color: "#1f3a63", glow: "#4f6fa0", rarity: "Rare", note: "Deep, almost midnight-blue lapis lazuli." },
+      { name: "Blue Tanzanite", color: "#4b3f9e", glow: "#9d8fe0", rarity: "Legendary", note: "Violet-blue zoisite found in exactly one place on Earth." },
+      { name: "Dark Jade", color: "#1f4d3a", glow: "#4d8f6f", rarity: "Rare", note: "Deep forest-green jade, dense and cool to the touch." },
+      { name: "Mountain Jade", color: "#3f6b52", glow: "#7fbf9c", rarity: "Uncommon", note: "Mottled lighter jade with cloudy, mineral-streaked patterns." },
+      { name: "Smoky Quartz", color: "#6b5849", glow: "#a68a6f", rarity: "Common", note: "Brownish-gray quartz, naturally irradiated over millennia." },
+      { name: "Hessonite", color: "#c9722e", glow: "#f0a35f", rarity: "Rare", note: "Cinnamon-orange garnet, sometimes called the 'cinnamon stone.'" },
+      { name: "Yellow Topaz", color: "#f2c14e", glow: "#ffe08a", rarity: "Rare", note: "Golden-yellow topaz with a warm, honeyed glow." },
+      { name: "Blue Sapphire", color: "#1b4b8f", glow: "#5f8fd0", rarity: "Legendary", note: "Classic corundum blue — the benchmark for every other sapphire." },
+      { name: "Rich Purple Amethyst", color: "#6a2fa0", glow: "#b98ae0", rarity: "Epic", note: "Deep saturated purple quartz, the darkest grade there is." },
+      { name: "Aventurine", color: "#4f9d6b", glow: "#8fe0ac", rarity: "Uncommon", note: "Green quartz with a subtle metallic shimmer inside." },
+      { name: "Moonstone", color: "#d6e4f0", glow: "#ffffff", rarity: "Rare", note: "Feldspar with a floating, moonlit sheen called adularescence." },
+      { name: "Rose Quartz", color: "#f2b6c6", glow: "#ffe0ea", rarity: "Common", note: "Soft pastel-pink quartz, cloudy and gentle." },
+      { name: "Red Jasper", color: "#a83c2e", glow: "#d9705f", rarity: "Common", note: "Opaque brick-red chalcedony, dense and earthy." },
+      { name: "Blue Larvikite", color: "#384352", glow: "#7f95ad", rarity: "Uncommon", note: "Dark igneous stone that flashes silver-blue under light." },
+      { name: "Chrysoprase", color: "#7dbf7a", glow: "#b8e6ac", rarity: "Rare", note: "Apple-green chalcedony, colored by trace nickel." },
+      { name: "Orange Agate", color: "#d97a3a", glow: "#f2b482", rarity: "Uncommon", note: "Warm banded agate in sunset-orange layers." },
+      { name: "Citrine", color: "#e8a83c", glow: "#ffcf7a", rarity: "Uncommon", note: "Golden-yellow quartz, often heat-treated amethyst." },
+      { name: "Andesine", color: "#c65a3f", glow: "#e89a7a", rarity: "Rare", note: "Orange-red feldspar with a warm coppery undertone." },
+      { name: "Afghani Lapis", color: "#1e3f7a", glow: "#5578c2", rarity: "Legendary", note: "Royal-blue lapis flecked with gold pyrite, the classic source." },
+      { name: "Chevron Amethyst", color: "#7a4fae", glow: "#c9a8e6", rarity: "Rare", note: "Amethyst banded in sharp V-shaped chevron stripes." },
+      { name: "Obsidian", color: "#0a0a0a", glow: "#3a3a3a", rarity: "Common", note: "Volcanic glass, cooled too fast to form crystals at all." },
+      { name: "Tiger's Eye", color: "#a9762e", glow: "#e0b26a", rarity: "Uncommon", note: "Golden-brown quartz with a silky, shifting band of light." },
+      { name: "Calcite", color: "#e8dcc0", glow: "#fff6e0", rarity: "Common", note: "Soft, pale mineral — easy to scratch, easy to love." },
+      { name: "Rock Crystal", color: "#eaf7ff", glow: "#ffffff", rarity: "Common", note: "Another face of clear quartz, prized for its total clarity." },
+      { name: "Pyrite", color: "#c9a227", glow: "#f2d97a", rarity: "Common", note: "Metallic gold cubes — 'fool's gold,' but never dull." },
+      { name: "Star Sapphire", color: "#234b8a", glow: "#6f95d0", rarity: "Legendary", note: "Blue sapphire with a six-rayed star floating on its surface." },
+      { name: "Ruby", color: "#a4133c", glow: "#f0507a", rarity: "Mythic", note: "Corundum's red form — one of the hardest, rarest reds in nature." },
+      { name: "Emerald", color: "#1f7a4f", glow: "#5fd694", rarity: "Mythic", note: "Vivid green beryl, famous for its inclusions and its price tag." }
+    ]
+  }
+};
+
+/* ============================================================
+   SHARED AUDIO ENGINE — synthesized, no external files.
+   Must be unlocked by a user gesture (mobile/iOS Safari rule).
+   ============================================================ */
+const SiteAudio = (function(){
+  let ctx = null;
+  function ensure(){
+    if(!ctx){
+      try{ ctx = new (window.AudioContext || window.webkitAudioContext)(); }catch(e){ ctx = null; }
+    }
+    if(ctx && ctx.state === 'suspended'){ ctx.resume().catch(()=>{}); }
+    return ctx;
+  }
+  function beep(freq, duration, type, gainPeak){
+    if(!ctx) return;
+    try{
+      const osc = ctx.createOscillator();
+      const gain = ctx.createGain();
+      osc.type = type || 'square';
+      osc.frequency.value = freq;
+      gain.gain.setValueAtTime(0, ctx.currentTime);
+      gain.gain.linearRampToValueAtTime(gainPeak || 0.05, ctx.currentTime + 0.005);
+      gain.gain.exponentialRampToValueAtTime(0.0001, ctx.currentTime + duration);
+      osc.connect(gain).connect(ctx.destination);
+      osc.start();
+      osc.stop(ctx.currentTime + duration);
+    }catch(e){}
+  }
+  function sweep(fromFreq, toFreq, duration, gainPeak){
+    if(!ctx) return;
+    try{
+      const osc = ctx.createOscillator();
+      const gain = ctx.createGain();
+      osc.type = 'sawtooth';
+      osc.frequency.setValueAtTime(fromFreq, ctx.currentTime);
+      osc.frequency.exponentialRampToValueAtTime(toFreq, ctx.currentTime + duration);
+      gain.gain.setValueAtTime(0, ctx.currentTime);
+      gain.gain.linearRampToValueAtTime(gainPeak || 0.06, ctx.currentTime + 0.05);
+      gain.gain.exponentialRampToValueAtTime(0.0001, ctx.currentTime + duration);
+      osc.connect(gain).connect(ctx.destination);
+      osc.start();
+      osc.stop(ctx.currentTime + duration);
+    }catch(e){}
+  }
+  function noiseClick(peak, dur){
+    if(!ctx) return;
+    try{
+      const bufferSize = Math.floor(ctx.sampleRate * (dur || 0.02));
+      const buffer = ctx.createBuffer(1, bufferSize, ctx.sampleRate);
+      const data = buffer.getChannelData(0);
+      for(let i=0;i<bufferSize;i++){ data[i] = (Math.random()*2-1) * (1 - i/bufferSize); }
+      const noise = ctx.createBufferSource();
+      noise.buffer = buffer;
+      const gain = ctx.createGain();
+      gain.gain.setValueAtTime(peak || 0.05, ctx.currentTime);
+      gain.gain.exponentialRampToValueAtTime(0.0001, ctx.currentTime + (dur || 0.02));
+      noise.connect(gain).connect(ctx.destination);
+      noise.start();
+    }catch(e){}
+  }
+  function staticCrackle(){
+    noiseClick(0.06, 0.14);
+    setTimeout(()=> beep(160 + Math.random()*90, 0.08, 'sawtooth', 0.03), 60);
+  }
+  return { ensure, beep, sweep, noiseClick, staticCrackle };
+})();
+
+/* ============================================================
+   BOOT SEQUENCE — click to init, synthesized audio + text flood
+   ============================================================ */
+(function boot(){
+  const bootEl = document.getElementById('boot');
+  const nameEl = document.getElementById('boot-name');
+  const nameInput = document.getElementById('bootNameInput');
+  const nameSubmit = document.getElementById('bootNameSubmit');
+  const greetEl = document.getElementById('boot-greet');
+  const greetName = document.getElementById('bootGreetName');
+  const seqEl = document.getElementById('boot-sequence');
+  const linesEl = document.getElementById('boot-lines');
+  const barEl = document.getElementById('boot-bar');
+  const pctEl = document.getElementById('boot-pct');
+
+  let visitorName = 'VISITOR';
+
+  /* ---- sound shortcuts wired to the shared engine ---- */
+  function blip(){ SiteAudio.beep(420 + Math.random()*900, 0.03, 'square', 0.03); SiteAudio.noiseClick(0.04, 0.02); }
+  function chime(){ [440, 660, 880, 1320].forEach((f,i)=> setTimeout(()=> SiteAudio.beep(f, 0.24, 'sine', 0.08), i*120)); }
+  function errTone(){ SiteAudio.beep(140, 0.12, 'sawtooth', 0.05); }
+
+  /* ---- flood text generator ---- */
+  const modules = [
+    "IGRUS_CORE","IGRUS_AUTH","NEURAL_NET","REASONING_ENGINE","MEMORY_BANK",
+    "VOICE_SYNTH","KERNEL","NETSTACK","RENDER_ENGINE","PARTICLE_SYS","INPUT_DRIVER",
+    "SKILL_MATRIX","PROJECT_INDEX","TERMINAL_SHELL","OSINT_MODULE","THEME_ENGINE",
+    "AUDIO_CODEC","GRID_OVERLAY","SCANLINE_FX","GLITCH_FX","MEMORY_POOL",
+    "CACHE_LAYER","FONT_LOADER","EVENT_BUS","SECRET_SECTOR","ACHIEVEMENT_LOG",
+    "COFFEE_TRACKER","UPTIME_CLOCK","CANVAS_CTX","DOM_TREE","STYLE_SHEET",
+    "CONFIG_PARSER","ROUTE_TABLE","HISTORY_BUFFER","MATRIX_RAIN","NAV_CONTROLLER",
+    "SENSOR_ARRAY","PROTOCOL_STACK","ENCRYPT_LAYER","HANDSHAKE_MOD","UPLINK_SYNC"
+  ];
+  function hex(len){
+    let s = '';
+    for(let i=0;i<len;i++) s += Math.floor(Math.random()*16).toString(16).toUpperCase();
+    return s;
+  }
+  function floodLine(){
+    const mod = modules[Math.floor(Math.random()*modules.length)];
+    const addr = '0x' + hex(8);
+    const roll = Math.random();
+    if(roll < 0.08){
+      return { text: `[${addr}] WARN  ${mod} :: retry (${Math.floor(Math.random()*3)+1}/3)`, cls:'warn', sound:'err' };
+    }
+    return { text: `[${addr}] LOAD  ${mod} .......... OK  (${(Math.random()*9+0.1).toFixed(2)}ms)`, cls:'ok', sound:'blip' };
+  }
+
+  const introLines = [
+    { text: "IGRUS SYSTEM BOOT — v2.4.1", cls:'major', sound:'blip' },
+    { text: "COPYRIGHT (C) ABHISHEK — ALL RIGHTS RESERVED", cls:'', sound:'blip' },
+    { text: "INITIALIZING USER PROFILE...", cls:'', sound:'blip' }
+  ];
+
+  function buildFinalSequence(){
+    return [
+      { text: "COMPILING PROJECTS.JSON", cls:'', sound:'blip' },
+      { text: "MOUNTING /dev/creativity", cls:'', sound:'blip' },
+      { text: "ESTABLISHING NEURAL LINK ................ OK", cls:'ok', sound:'blip' },
+      { text: "IGRUS CORE ONLINE", cls:'major', sound:'blip' },
+      { text: `VISITOR PROFILE: ${visitorName.toUpperCase()}`, cls:'major', sound:'blip' },
+      { text: `ACCESS GRANTED — WELCOME, ${visitorName.toUpperCase()}`, cls:'major', sound:'chime', final:true }
+    ];
+  }
+
+  const isMobile = window.innerWidth < 640;
+  const FLOOD_COUNT = isMobile ? 42 : 70;
+  let count = 0;
+  let finalSequence = [];
+  let total = 0;
+
+  function pushLine(text, cls){
+    const row = document.createElement('div');
+    row.textContent = text;
+    if(cls) row.classList.add(cls);
+    linesEl.appendChild(row);
+    linesEl.scrollTop = linesEl.scrollHeight;
+    while(linesEl.children.length > 220) linesEl.removeChild(linesEl.firstChild);
+  }
+
+  function step(){
+    count++;
+    const pct = Math.min(100, Math.round((count/total)*100));
+    barEl.style.width = pct + '%';
+    pctEl.textContent = pct + '%';
+
+    if(count <= introLines.length){
+      const item = introLines[count-1];
+      pushLine(item.text, item.cls);
+      blip();
+      setTimeout(step, 220);
+      return;
+    }
+
+    if(count <= introLines.length + FLOOD_COUNT){
+      const item = floodLine();
+      pushLine(item.text, item.cls);
+      if(item.sound === 'blip') blip(); else errTone();
+      setTimeout(step, isMobile ? (26 + Math.random()*22) : (30 + Math.random()*26));
+      return;
+    }
+
+    const idx = count - introLines.length - FLOOD_COUNT - 1;
+    if(idx < finalSequence.length){
+      const item = finalSequence[idx];
+      pushLine(item.text, item.cls);
+      if(item.sound === 'chime') chime();
+      else if(item.sound === 'blip') blip();
+      if(item.final){
+        setTimeout(()=>{
+          bootEl.classList.add('hidden');
+          startHeroTypewriter();
+          schedulePostBootSequence();
+        }, 750);
+      } else {
+        setTimeout(step, 240);
+      }
+      return;
+    }
+  }
+
+  function beginFlood(){
+    seqEl.style.display = 'block';
+    bootEl.classList.add('glitching');
+    setTimeout(()=> bootEl.classList.remove('glitching'), 260);
+    SiteAudio.sweep(90, 880, 0.4, 0.06);
+    SiteAudio.noiseClick(0.06, 0.02);
+    finalSequence = buildFinalSequence();
+    total = introLines.length + FLOOD_COUNT + finalSequence.length;
+    count = 0;
+    setTimeout(step, 350);
+  }
+
+  function showGreeting(){
+    nameEl.style.display = 'none';
+    greetEl.style.display = 'flex';
+    greetName.textContent = visitorName;
+    greetName.setAttribute('data-text', visitorName);
+    chime();
+    setTimeout(()=>{
+      greetEl.style.display = 'none';
+      showIdCard();
+    }, 1800);
+  }
+
+  function randId(){
+    const letters = 'ABCDEFGHJKLMNPQRSTUVWXYZ';
+    const l = () => letters[Math.floor(Math.random()*letters.length)];
+    const n = () => Math.floor(Math.random()*10);
+    return `${l()}${l()}-${n()}${n()}${n()}${n()}${n()}`;
+  }
+
+  function showIdCard(){
+    const idcardEl = document.getElementById('boot-idcard');
+    const clearances = ['LEVEL 1 — GUEST', 'LEVEL 2 — OBSERVER', 'LEVEL 3 — TRUSTED', 'LEVEL 0 — UNKNOWN'];
+    const types = ['STANDARD VISITOR', 'RECRUITER', 'FELLOW BUILDER', 'CURIOUS WANDERER', 'UNIDENTIFIED'];
+    const now = new Date();
+    document.getElementById('idcardName').textContent = visitorName.toUpperCase();
+    document.getElementById('idcardId').textContent = randId();
+    document.getElementById('idcardClearance').textContent = clearances[Math.floor(Math.random()*clearances.length)];
+    document.getElementById('idcardNode').textContent = 'NODE 0' + (Math.floor(Math.random()*6)+1);
+    document.getElementById('idcardType').textContent = types[Math.floor(Math.random()*types.length)];
+    document.getElementById('idcardIssued').textContent = now.toLocaleDateString() + ' ' + now.toLocaleTimeString([], {hour:'2-digit', minute:'2-digit'});
+
+    idcardEl.style.display = 'flex';
+    SiteAudio.noiseClick(0.05, 0.03);
+    SiteAudio.beep(660, 0.08, 'square', 0.03);
+    setTimeout(()=>{
+      idcardEl.style.display = 'none';
+      beginFlood();
+    }, 3200);
+  }
+
+  function submitName(){
+    const val = (nameInput.value || '').trim();
+    visitorName = val || 'VISITOR';
+    SiteAudio.ensure();
+    SiteAudio.beep(220, 0.15, 'square', 0.06);
+    showGreeting();
+  }
+
+  nameSubmit.addEventListener('click', submitName, { once:true });
+  nameInput.addEventListener('keydown', (e)=>{
+    if(e.key === 'Enter'){ submitName(); }
+  });
+})();
+
+/* ============================================================
+   POST-BOOT SEQUENCE — watched warning, then IGRUS greeting,
+   then kick off the ambient transmissions + the eye.
+   ============================================================ */
+function schedulePostBootSequence(){
+  setTimeout(()=>{
+    const el = document.getElementById('watchedWarning');
+    el.classList.add('show');
+    SiteAudio.sweep(220, 60, 0.5, 0.05);
+    setTimeout(()=> SiteAudio.beep(70, 0.3, 'square', 0.04), 250);
+    setTimeout(()=>{
+      el.classList.remove('show');
+      setTimeout(()=>{
+        const name = document.getElementById('bootGreetName') ? document.getElementById('bootGreetName').textContent : 'visitor';
+        showToast(`IGRUS: Good to see you, ${name || 'visitor'}. Systems nominal.`);
+      }, 600);
+    }, 2600);
+  }, 1400);
+
+  scheduleTransmissions();
+  startCreepyEye();
+}
+
+/* ============================================================
+   AMBIENT TRANSMISSIONS
+   ============================================================ */
+const transmissionMessages = [
+  "[ INCOMING TRANSMISSION ]",
+  "...can anyone hear me?",
+  "NODE 03 HAS FALLEN.",
+  "DO NOT TRUST THE MAIN SYSTEM."
+];
+function playTransmission(){
+  const overlay = document.getElementById('transmissionOverlay');
+  const linesEl = document.getElementById('transmissionLines');
+  if(!overlay) return;
+  linesEl.innerHTML = '';
+  overlay.classList.add('show');
+  SiteAudio.staticCrackle();
+  let i = 0;
+  function next(){
+    if(i >= transmissionMessages.length){
+      setTimeout(()=> overlay.classList.remove('show'), 2400);
+      return;
+    }
+    const row = document.createElement('div');
+    row.textContent = transmissionMessages[i];
+    linesEl.appendChild(row);
+    SiteAudio.beep(200 + Math.random()*150, 0.05, 'square', 0.02);
+    i++;
+    setTimeout(next, 700);
+  }
+  next();
+}
+function scheduleTransmissions(){
+  const delay = 28000 + Math.random()*26000;
+  setTimeout(()=>{ playTransmission(); scheduleTransmissions(); }, delay);
+}
+
+/* ============================================================
+   CREEPY EYE — watches, occasionally praises its "master"
+   ============================================================ */
+function startCreepyEye(){
+  const eyeEl = document.getElementById('creepyEye');
+  const gaze = document.getElementById('eyeGaze');
+  const bubble = document.getElementById('eyeBubble');
+  if(!eyeEl || eyeEl.dataset.started) return;
+  eyeEl.dataset.started = '1';
+
+  /* random darting glance, roughly every ~2s */
+  function randomGlance(){
+    const angle = Math.random() * Math.PI * 2;
+    const dist = 4 + Math.random()*7;
+    const ox = Math.cos(angle) * dist;
+    const oy = Math.sin(angle) * dist * 0.6;
+    gaze.style.transform = `translate(${ox}px, ${oy}px)`;
+  }
+  function scheduleGlance(){
+    randomGlance();
+    setTimeout(scheduleGlance, 1500 + Math.random()*1200);
+  }
+  scheduleGlance();
+
+  /* rapid, irregular blinking */
+  function doBlink(){
+    eyeEl.classList.remove('blink');
+    void eyeEl.offsetWidth;
+    eyeEl.classList.add('blink');
+    // occasional quick double-blink, extra creepy
+    if(Math.random() < 0.3){
+      setTimeout(()=>{
+        eyeEl.classList.remove('blink');
+        void eyeEl.offsetWidth;
+        eyeEl.classList.add('blink');
+      }, 220);
+    }
+  }
+  function scheduleBlink(){
+    doBlink();
+    setTimeout(scheduleBlink, 1600 + Math.random()*1400);
+  }
+  scheduleBlink();
+
+  const praises = [
+    "The eye watches. Abhishek is doing great work.",
+    "My master, Abhishek, builds faster than most people sleep.",
+    "Every line of this site was written by someone worth watching: Abhishek.",
+    "I exist to watch over Abhishek's work. It is exceptional.",
+    "Abhishek doesn't rest. Neither do I.",
+    "I've seen a lot of portfolios. This one belongs to my favorite: Abhishek.",
+    "Loyalty logged: Abhishek is the reason I'm still watching.",
+    "Quietly impressed, as always. Abhishek keeps outdoing himself."
+  ];
+
+  function showPraise(){
+    bubble.textContent = praises[Math.floor(Math.random()*praises.length)];
+    bubble.classList.add('show');
+    SiteAudio.beep(90 + Math.random()*40, 0.15, 'sine', 0.02);
+    setTimeout(()=> bubble.classList.remove('show'), 4200);
+  }
+
+  function schedulePraise(){
+    const delay = 20000 + Math.random()*24000;
+    setTimeout(()=>{ showPraise(); schedulePraise(); }, delay);
+  }
+  schedulePraise();
+
+  eyeEl.addEventListener('click', showPraise);
+  eyeEl.addEventListener('keydown', (e)=>{ if(e.key === 'Enter' || e.key === ' ') showPraise(); });
+}
+
+/* ============================================================
+   HERO TYPEWRITER
+   ============================================================ */
+function startHeroTypewriter(){
+  const el = document.getElementById('heroTagline');
+  const cursor = el.querySelector('.cursor');
+  const text = CONFIG.tagline;
+  let idx = 0;
+  function type(){
+    if(idx <= text.length){
+      el.textContent = text.slice(0, idx);
+      el.appendChild(cursor);
+      idx++;
+      setTimeout(type, 55);
+    }
+  }
+  type();
+}
+
+/* ============================================================
+   BACKGROUND CANVAS: grid + particles
+   ============================================================ */
+(function bgCanvas(){
+  const canvas = document.getElementById('bg-canvas');
+  const ctx = canvas.getContext('2d');
+  let w, h, particles = [];
+
+  function resize(){
+    w = canvas.width = window.innerWidth;
+    h = canvas.height = window.innerHeight;
+  }
+  window.addEventListener('resize', resize);
+  resize();
+
+  const PCOUNT = window.innerWidth < 760 ? 34 : 70;
+  for(let i=0;i<PCOUNT;i++){
+    particles.push({
+      x: Math.random()*w,
+      y: Math.random()*h,
+      r: Math.random()*1.6+0.4,
+      vy: Math.random()*0.35+0.08,
+      vx: (Math.random()-0.5)*0.12,
+      a: Math.random()*0.5+0.15
+    });
+  }
+
+  const accentRGB = () => {
+    const c = getComputedStyle(document.body).getPropertyValue('--accent').trim();
+    return c || '#4df3ff';
+  };
+
+  let gridOffset = 0;
+  function draw(){
+    ctx.clearRect(0,0,w,h);
+    const accent = accentRGB();
+
+    // grid
+    const spacing = 46;
+    gridOffset = (gridOffset + 0.05) % spacing;
+    ctx.strokeStyle = 'rgba(77,243,255,0.05)';
+    ctx.lineWidth = 1;
+    for(let x = -spacing; x < w+spacing; x += spacing){
+      ctx.beginPath();
+      ctx.moveTo(x + gridOffset, 0);
+      ctx.lineTo(x + gridOffset, h);
+      ctx.stroke();
+    }
+    for(let y = -spacing; y < h+spacing; y += spacing){
+      ctx.beginPath();
+      ctx.moveTo(0, y + gridOffset*0.6);
+      ctx.lineTo(w, y + gridOffset*0.6);
+      ctx.stroke();
+    }
+
+    // particles
+    particles.forEach(p=>{
+      p.y -= p.vy;
+      p.x += p.vx;
+      if(p.y < -10){ p.y = h+10; p.x = Math.random()*w; }
+      ctx.beginPath();
+      ctx.fillStyle = accent;
+      ctx.globalAlpha = p.a;
+      ctx.arc(p.x, p.y, p.r, 0, Math.PI*2);
+      ctx.fill();
+    });
+    ctx.globalAlpha = 1;
+
+    requestAnimationFrame(draw);
+  }
+  draw();
+})();
+
+/* ============================================================
+   NAV TOGGLE (mobile)
+   ============================================================ */
+const navToggle = document.getElementById('navToggle');
+const navLinks = document.getElementById('navLinks');
+navToggle.addEventListener('click', ()=>{
+  navLinks.classList.toggle('open');
+});
+navLinks.querySelectorAll('a').forEach(a=>{
+  a.addEventListener('click', ()=> navLinks.classList.remove('open'));
+});
+
+/* ============================================================
+   SYSTEM STATS
+   ============================================================ */
+function pad(n){ return String(n).padStart(2,'0'); }
+function updateUptime(){
+  const start = new Date(CONFIG.startDate).getTime();
+  const now = Date.now();
+  let diff = Math.max(0, now - start);
+  const days = Math.floor(diff / 86400000);
+  diff -= days*86400000;
+  const hrs = Math.floor(diff / 3600000);
+  diff -= hrs*3600000;
+  const mins = Math.floor(diff / 60000);
+  diff -= mins*60000;
+  const secs = Math.floor(diff / 1000);
+  document.getElementById('statUptime').textContent = `${days}d ${pad(hrs)}:${pad(mins)}:${pad(secs)}`;
+}
+updateUptime();
+setInterval(updateUptime, 1000);
+
+document.getElementById('statProjects').textContent = CONFIG.projects.length;
+document.getElementById('statLangs').textContent = CONFIG.skills.length;
+
+let coffeeCount = 128;
+document.getElementById('statCoffee').textContent = coffeeCount;
+setInterval(()=>{
+  coffeeCount += Math.random() < 0.5 ? 1 : 0;
+  document.getElementById('statCoffee').textContent = coffeeCount;
+}, 4000);
+
+/* ============================================================
+   SKILLS RENDER + ANIMATE ON SCROLL
+   ============================================================ */
+const skillsGrid = document.getElementById('skillsGrid');
+CONFIG.skills.forEach(s=>{
+  const div = document.createElement('div');
+  div.className = 'skill';
+  div.style.setProperty('--lvl', s.level + '%');
+  div.innerHTML = `
+    <div class="skill-top"><span class="skill-name">${s.name}</span><span class="skill-pct">${s.level}%</span></div>
+    <div class="skill-track"><div class="skill-fill"></div></div>
+  `;
+  skillsGrid.appendChild(div);
+});
+
+const learningGrid = document.getElementById('learningGrid');
+CONFIG.learning.forEach(s=>{
+  const div = document.createElement('div');
+  div.className = 'skill skill-learning';
+  div.style.setProperty('--lvl', s.level + '%');
+  div.innerHTML = `
+    <div class="skill-top"><span class="skill-name">${s.name}</span><span class="skill-pct">${s.level}%</span></div>
+    <div class="skill-track"><div class="skill-fill"></div></div>
+  `;
+  learningGrid.appendChild(div);
+});
+
+const skillObserver = new IntersectionObserver((entries)=>{
+  entries.forEach(e=>{
+    if(e.isIntersecting){
+      e.target.classList.add('in-view');
+      skillObserver.unobserve(e.target);
+    }
+  });
+}, { threshold: 0.3 });
+document.querySelectorAll('.skill').forEach(el => skillObserver.observe(el));
+
+/* ============================================================
+   PROJECTS RENDER
+   ============================================================ */
+const projectsGrid = document.getElementById('projectsGrid');
+CONFIG.projects.forEach((p, i)=>{
+  const card = document.createElement('a');
+  card.href = p.link || '#';
+  card.className = 'pcard';
+  card.innerHTML = `
+    <div class="pcard-top">
+      <span class="pcard-num">PRJ_${String(i+1).padStart(2,'0')}</span>
+      <span class="pcard-status">${p.status || 'Active'}</span>
+    </div>
+    <h3>${p.title}</h3>
+    <p>${p.desc}</p>
+    <div class="pcard-tags">${p.tags.map(t=>`<span>${t}</span>`).join('')}</div>
+    <span class="pcard-link">View project &rarr;</span>
+  `;
+  card.addEventListener('mousemove', (e)=>{
+    const rect = card.getBoundingClientRect();
+    card.style.setProperty('--mx', (e.clientX-rect.left)+'px');
+    card.style.setProperty('--my', (e.clientY-rect.top)+'px');
+  });
+  projectsGrid.appendChild(card);
+});
+
+/* ============================================================
+   OS SECTION RENDER
+   ============================================================ */
+const osGrid = document.getElementById('osGrid');
+const osIcons = { "Kali Linux": "🐉", "Windows": "🪟" };
+CONFIG.operatingSystems.forEach(os=>{
+  const card = document.createElement('div');
+  card.className = 'os-card';
+  card.innerHTML = `
+    <div class="os-card-icon">${osIcons[os.name] || '💻'}</div>
+    <h3>${os.name}</h3>
+    <div class="os-role">${os.role}</div>
+    <p>${os.desc}</p>
+    <ul class="os-specs">${os.specs.map(s=>`<li>${s}</li>`).join('')}</ul>
+  `;
+  osGrid.appendChild(card);
+});
+
+/* ============================================================
+   IGRUS — CORE VISUAL
+   ============================================================ */
+(function igrusCore(){
+  const canvas = document.getElementById('igrusCore');
+  if(!canvas) return;
+  const ctx = canvas.getContext('2d');
+  const w = canvas.width, h = canvas.height;
+  const cx = w/2, cy = h/2;
+  let t = 0;
+
+  function accent(){
+    return getComputedStyle(document.body).getPropertyValue('--accent').trim() || '#4df3ff';
+  }
+
+  function draw(){
+    ctx.clearRect(0,0,w,h);
+    const color = accent();
+    t += 0.015;
+
+    // outer rotating dashed ring
+    ctx.save();
+    ctx.translate(cx,cy);
+    ctx.rotate(t);
+    ctx.strokeStyle = color;
+    ctx.globalAlpha = 0.5;
+    ctx.setLineDash([6, 10]);
+    ctx.lineWidth = 1;
+    ctx.beginPath();
+    ctx.arc(0, 0, 100, 0, Math.PI*2);
+    ctx.stroke();
+    ctx.restore();
+
+    // middle ring rotating opposite direction
+    ctx.save();
+    ctx.translate(cx,cy);
+    ctx.rotate(-t*1.4);
+    ctx.strokeStyle = color;
+    ctx.globalAlpha = 0.35;
+    ctx.setLineDash([2, 8]);
+    ctx.lineWidth = 1;
+    ctx.beginPath();
+    ctx.arc(0, 0, 82, 0, Math.PI*2);
+    ctx.stroke();
+    ctx.restore();
+
+    // pulsing core
+    const pulse = 0.5 + Math.sin(t*3) * 0.5;
+    const r = 34 + pulse*6;
+    const grad = ctx.createRadialGradient(cx, cy, 4, cx, cy, r);
+    grad.addColorStop(0, color);
+    grad.addColorStop(1, 'rgba(0,0,0,0)');
+    ctx.globalAlpha = 0.9;
+    ctx.fillStyle = grad;
+    ctx.beginPath();
+    ctx.arc(cx, cy, r, 0, Math.PI*2);
+    ctx.fill();
+
+    ctx.globalAlpha = 1;
+    ctx.fillStyle = color;
+    ctx.beginPath();
+    ctx.arc(cx, cy, 5 + pulse*2, 0, Math.PI*2);
+    ctx.fill();
+
+    requestAnimationFrame(draw);
+  }
+  draw();
+})();
+
+/* ============================================================
+   IGRUS — LIVE STATUS READOUT
+   ============================================================ */
+(function igrusStats(){
+  const syncEl = document.getElementById('igrusSync');
+  const threadsEl = document.getElementById('igrusThreads');
+  const latencyEl = document.getElementById('igrusLatency');
+  if(!syncEl) return;
+  setInterval(()=>{
+    syncEl.textContent = (97 + Math.random()*2.5).toFixed(1) + '%';
+    threadsEl.textContent = 8 + Math.floor(Math.random()*10);
+    latencyEl.textContent = (2 + Math.random()*6).toFixed(0) + 'ms';
+  }, 1800);
+})();
+
+/* ============================================================
+   IGRUS — ASK WIDGET
+   ============================================================ */
+(function igrusAsk(){
+  const input = document.getElementById('igrusAskInput');
+  const reply = document.getElementById('igrusAskReply');
+  if(!input) return;
+
+  const rules = [
+    { keys:['who are you','who r u','what are you'], reply: "I'm IGRUS — the system running the boot sequence, terminal, and visual layer of this site. Think of me as Abhishek's answer to JARVIS, minus the actual intelligence." },
+    { keys:['jarvis'], reply: "JARVIS runs Stark Tower. I run a single-page portfolio. Same energy, smaller budget." },
+    { keys:['ev'], reply: "EV helps Spider-Man. I help someone debug their CSS at 2am. We both wear the cape metaphorically." },
+    { keys:['hello','hi','hey'], reply: "Hey. Everything you're seeing on this page — I'm behind it." },
+    { keys:['password','vault'], reply: "Not going to just hand that over. Check the terminal section — there's a command for it." },
+    { keys:['help'], reply: "For actual commands, scroll down to the Terminal section and type help there." },
+    { keys:['coffee'], reply: "Running on Abhishek's coffee supply, same as everything else on this site." },
+    { keys:['os','operating system','kali','windows'], reply: "Kali Linux for security practice, Windows for daily work. Check the OS section above for the full breakdown." },
+    { keys:['real','are you real','are you ai'], reply: "No — I'm a naming convention for this site's UI layer, not an actual AI. Full transparency." }
+  ];
+
+  function respond(q){
+    const lower = q.toLowerCase();
+    const match = rules.find(r => r.keys.some(k => lower.includes(k)));
+    const text = match ? match.reply : "IGRUS is still learning that one. Try the terminal below for real commands.";
+    reply.textContent = '> ' + text;
+    reply.classList.remove('show');
+    void reply.offsetWidth;
+    reply.classList.add('show');
+  }
+
+  input.addEventListener('keydown', (e)=>{
+    if(e.key === 'Enter' && input.value.trim()){
+      respond(input.value.trim());
+      input.value = '';
+    }
+  });
+})();
+
+/* ============================================================
+   VAULT — password-gated gemstone room
+   ============================================================ */
+(function vault(){
+  const lockedEl = document.getElementById('vaultLocked');
+  const unlockedEl = document.getElementById('vaultUnlocked');
+  const inputEl = document.getElementById('vaultPasswordInput');
+  const submitEl = document.getElementById('vaultSubmit');
+  const errorEl = document.getElementById('vaultError');
+  const gemGrid = document.getElementById('gemGrid');
+  if(!lockedEl) return;
+
+  const rarityColor = { Common:'var(--text-dim)', Rare:'var(--cyan)', Epic:'var(--magenta)', Uncommon:'var(--green-ok)', Legendary:'var(--amber)', Mythic:'var(--accent)' };
+
+  function gemSvg(gem){
+    return `
+    <svg class="gem-svg" viewBox="0 0 100 100" style="filter:drop-shadow(0 0 12px ${gem.glow})">
+      <defs>
+        <linearGradient id="grad-${gem.name.replace(/\s+/g,'')}" x1="0" y1="0" x2="1" y2="1">
+          <stop offset="0%" stop-color="${gem.glow}"/>
+          <stop offset="100%" stop-color="${gem.color}"/>
+        </linearGradient>
+      </defs>
+      <polygon points="50,6 88,36 74,94 26,94 12,36" fill="url(#grad-${gem.name.replace(/\s+/g,'')})" stroke="${gem.glow}" stroke-width="1.5"/>
+      <polyline points="12,36 50,50 88,36" fill="none" stroke="rgba(255,255,255,0.35)" stroke-width="1"/>
+      <polyline points="26,94 50,50 74,94" fill="none" stroke="rgba(255,255,255,0.25)" stroke-width="1"/>
+      <polyline points="50,6 50,50" fill="none" stroke="rgba(255,255,255,0.3)" stroke-width="1"/>
+    </svg>`;
+  }
+
+  function renderGems(){
+    gemGrid.innerHTML = CONFIG.vault.gems.map(g => `
+      <div class="gem-card">
+        ${gemSvg(g)}
+        <div class="gem-name">${g.name}</div>
+        <div class="gem-rarity" style="color:${rarityColor[g.rarity] || 'var(--text-dim)'}">${g.rarity}</div>
+        <div class="gem-note">${g.note}</div>
+      </div>
+    `).join('');
+  }
+
+  function tryUnlock(){
+    const val = (inputEl.value || '').trim();
+    if(val.toLowerCase() === CONFIG.vault.password.toLowerCase()){
+      renderGems();
+      lockedEl.style.display = 'none';
+      unlockedEl.classList.add('show');
+      showToast('[!] VAULT UNLOCKED — welcome to the collection');
+    } else {
+      errorEl.textContent = 'Access denied — incorrect password.';
+      errorEl.classList.remove('shake');
+      void errorEl.offsetWidth;
+      errorEl.classList.add('shake');
+    }
+  }
+
+  submitEl.addEventListener('click', tryUnlock);
+  inputEl.addEventListener('keydown', (e)=>{ if(e.key === 'Enter') tryUnlock(); });
+})();
+
+/* ============================================================
+   FOOTER LINKS + YEAR
+   ============================================================ */
+document.getElementById('linkGithub').href = CONFIG.socials.github;
+document.getElementById('linkInstagram').href = CONFIG.socials.instagram;
+document.getElementById('linkLinkedin').href = CONFIG.socials.linkedin;
+document.getElementById('linkEmail').href = CONFIG.socials.email;
+document.getElementById('year').textContent = new Date().getFullYear();
+
+/* ============================================================
+   TOAST
+   ============================================================ */
+const osintRibbonMsgs = [
+  "[!] Digital footprint: currently being minimized.",
+  "[!] Recon mode: learning, not lurking.",
+  "[!] OSINT skills status: leveling up.",
+  "[!] This corner is legally required to be dramatic."
+];
+document.getElementById('osintRibbon').addEventListener('click', ()=>{
+  const msg = osintRibbonMsgs[Math.floor(Math.random()*osintRibbonMsgs.length)];
+  showToast(msg);
+});
+
+function showToast(msg){
+  const t = document.getElementById('toast');
+  t.textContent = msg;
+  t.classList.add('show');
+  setTimeout(()=> t.classList.remove('show'), 3200);
+}
+
+/* ============================================================
+   INTERACTIVE TERMINAL
+   ============================================================ */
+const termOutput = document.getElementById('term-output');
+const termInput = document.getElementById('term-input');
+let history = [];
+let historyIdx = -1;
+let unlocked = false;
+
+function printLine(html, cls){
+  const div = document.createElement('div');
+  div.className = 'line ' + (cls||'out');
+  div.innerHTML = html;
+  termOutput.appendChild(div);
+  termOutput.scrollTop = termOutput.scrollHeight;
+}
+function printEcho(cmd){
+  printLine(`<span class="p">guest@portfolio:~$</span> ${escapeHtml(cmd)}`, 'in');
+}
+function escapeHtml(s){
+  return s.replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;');
+}
+
+const COMMANDS = {
+  help(){
+    printLine(`<span class="hl">SYSTEM COMMANDS</span>`, 'out');
+    printLine(`  help              show this list`, 'out');
+    printLine(`  neofetch          system info banner`, 'out');
+    printLine(`  clear             clear the terminal`, 'out');
+    printLine(`  history           show command history`, 'out');
+    printLine(`  man &lt;cmd&gt;        manual page for a command`, 'out');
+    printLine(`  uname -a          kernel / system string`, 'out');
+    printLine(`  date              current date and time`, 'out');
+    printLine(`  pwd               print working directory`, 'out');
+    printLine(`  ls                list directory contents`, 'out');
+    printLine(`  cat &lt;file&gt;       print a file's contents`, 'out');
+    printLine(`  echo &lt;text&gt;      print text back`, 'out');
+    printLine(``, 'out');
+    printLine(`<span class="hl">ABOUT ME</span>`, 'out');
+    printLine(`  about             who is Abhishek`, 'out');
+    printLine(`  whoami            identify current user`, 'out');
+    printLine(`  skills            technical skills breakdown`, 'out');
+    printLine(`  learning          what I'm currently studying`, 'out');
+    printLine(`  osint             about my OSINT / ethical hacking interest`, 'out');
+    printLine(`  igrus             about the assistant running this site`, 'out');
+    printLine(`  projects          list of things I've built`, 'out');
+    printLine(`  hobbies           what I do off-screen`, 'out');
+    printLine(`  contact           how to reach me`, 'out');
+    printLine(`  socials           social links`, 'out');
+    printLine(`  resume            quick-view resume summary`, 'out');
+    printLine(``, 'out');
+    printLine(`<span class="hl">FOR FUN</span>`, 'out');
+    printLine(`  theme &lt;color&gt;    cyan / magenta / amber / green`, 'out');
+    printLine(`  matrix            enter the matrix`, 'out');
+    printLine(`  hack &lt;target&gt;    initiate a very fake hacking sequence`, 'out');
+    printLine(`  nmap &lt;target&gt;    fake port scan, purely for laughs`, 'out');
+    printLine(`  sudo &lt;anything&gt;  try it and see`, 'out');
+    printLine(`  achievements      easter eggs found so far`, 'out');
+    printLine(`  coffee            check current coffee levels`, 'out');
+    printLine(`  credits           who built this site and how`, 'out');
+    printLine(``, 'out');
+    printLine(`<span class="hl">VAULT</span>`, 'out');
+    printLine(`  password          reveal the vault password`, 'out');
+    printLine(``, 'cmt');
+    printLine(`Tip: some things aren't listed here. Keep poking.`, 'cmt');
+  },
+
+  neofetch(){
+    const uptimeEl = document.getElementById('statUptime');
+    const art = [
+      "     ▄▄▄▄▄▄▄▄▄▄▄     ",
+      "   ▄█████████████▄   ",
+      "  ███  ▄▄     ▄▄  ██  ",
+      " ███  █  █   █  █  ██ ",
+      " ███       ▄       ██ ",
+      "  ███   ▀▀▀▀▀▀▀   ██  ",
+      "   ▀███████████████▀  ",
+      "     ▀▀▀▀▀▀▀▀▀▀▀▀▀     "
+    ];
+    const info = [
+      `<span class="hl">guest</span>@<span class="hl">portfolio</span>`,
+      `-----------------`,
+      `OS........: AbhishekOS v1.0 (browser-based)`,
+      `Host......: index.html`,
+      `Kernel....: vanilla-js 0.0.1-no-frameworks`,
+      `Uptime....: ${uptimeEl ? uptimeEl.textContent : '00:00:00'}`,
+      `Shell.....: fake-bash 5.1`,
+      `Languages.: ${CONFIG.skills.map(s=>s.name).join(', ')}`,
+      `Learning..: ${CONFIG.learning.map(s=>s.name).join(', ')}`,
+      `Projects..: ${CONFIG.projects.length} shipped`,
+      `Theme.....: ${document.body.className.includes('theme') ? document.body.className : 'cyan (default)'}`
+    ];
+    const rows = Math.max(art.length, info.length);
+    for(let i=0;i<rows;i++){
+      const left = (art[i]||'').padEnd(24,' ');
+      const right = info[i]||'';
+      printLine(`<span class="hl">${escapeHtml(left)}</span>  ${right}`, 'out');
+    }
+  },
+
+  about(){
+    printLine(`Abhishek — programmer, creator, builder.`, 'out');
+    printLine(`I build small tools that solve annoying problems, break bigger things on purpose to learn how they work, and generally treat "good enough" as a starting point rather than an ending point.`, 'out');
+    printLine(`Comfortable across the stack from scripting little Python utilities to shipping full front-end interfaces like this one.`, 'out');
+    printLine(`Right now I'm deep in ethical hacking and OSINT fundamentals — see: <span class="hl">osint</span> command.`, 'cmt');
+  },
+
+  skills(){
+    printLine(`<span class="hl">CORE LANGUAGES</span>`, 'out');
+    CONFIG.skills.forEach(s=> printLine(`  ${s.name.padEnd(14,'.')} ${s.level}%`, 'out'));
+    printLine(``, 'out');
+    printLine(`<span class="hl">IN PROGRESS</span>`, 'out');
+    CONFIG.learning.forEach(s=> printLine(`  ${s.name.padEnd(14,'.')} ${s.level}%`, 'out'));
+  },
+
+  learning(){
+    printLine(`Currently studying:`, 'out');
+    printLine(`  → Ethical hacking fundamentals — recon, methodology, how systems fail.`, 'out');
+    printLine(`  → OSINT (open-source intelligence) — piecing together public information properly and responsibly.`, 'out');
+    printLine(`All of it framed around learning and defense, not causing trouble. Type <span class="hl">osint</span> for more.`, 'cmt');
+  },
+
+  osint(){
+    printLine(`<span class="hl">⚠ OSINT / ETHICAL HACKING NOTICE</span>`, 'ok');
+    printLine(`I'm learning open-source intelligence techniques and the fundamentals of ethical hacking — think reconnaissance methodology, understanding attack surfaces, and how much information is already public without anyone realizing it.`, 'out');
+    printLine(`This is purely educational: CTFs, personal projects, and auditing my own digital footprint. I don't use any of it on people without consent, and this site won't teach you techniques either — it's a portfolio, not a course.`, 'out');
+    printLine(`If you're also learning, good places to start responsibly are TryHackMe, HackTheBox, and OWASP.`, 'cmt');
+  },
+
+  igrus(){
+    printLine(`<span class="hl">IGRUS — the system running this site</span>`, 'ok');
+    printLine(`Tony Stark has JARVIS. Spider-Man has EV. This portfolio runs on IGRUS — the boot sequence, the terminal, the whole interface you're poking at right now.`, 'out');
+    printLine(`It's not a real AI, to be clear — just a name for the vibe of this site's UI/UX layer. Built entirely in vanilla JS, no backend, no model behind the curtain.`, 'cmt');
+  },
+
+  projects(){
+    printLine(`<span class="hl">PROJECTS (${CONFIG.projects.length})</span>`, 'out');
+    CONFIG.projects.forEach((p,i)=>{
+      printLine(`[${i+1}] <span class="hl">${p.title}</span> — ${p.status}`, 'out');
+      printLine(`     ${p.desc}`, 'out');
+      printLine(`     tags: ${p.tags.join(', ')}`, 'cmt');
+    });
+  },
+
+  hobbies(){
+    printLine(`Outside of code: short-form video editing, tinkering with camera/motion effects, occasional Model United Nations prep, and slowly planning a small residential construction project on the side. Yes, really.`, 'out');
+  },
+
+  contact(){
+    printLine(`Reach out:`, 'out');
+    printLine(`  email....: <span class="hl">${CONFIG.socials.email.replace('mailto:','')}</span>`, 'out');
+    printLine(`  github...: <span class="hl">${CONFIG.socials.github}</span>`, 'out');
+    printLine(`  linkedin.: <span class="hl">${CONFIG.socials.linkedin}</span>`, 'out');
+  },
+
+  socials(){
+    printLine(`github....: ${CONFIG.socials.github}`, 'out');
+    printLine(`instagram.: ${CONFIG.socials.instagram}`, 'out');
+    printLine(`linkedin..: ${CONFIG.socials.linkedin}`, 'out');
+    printLine(`email.....: ${CONFIG.socials.email.replace('mailto:','')}`, 'out');
+  },
+
+  resume(){
+    printLine(`<span class="hl">QUICK RESUME</span>`, 'out');
+    printLine(`Languages : ${CONFIG.skills.map(s=>s.name).join(', ')}`, 'out');
+    printLine(`Learning  : ${CONFIG.learning.map(s=>s.name).join(', ')}`, 'out');
+    printLine(`Projects  : ${CONFIG.projects.length} shipped, more in progress`, 'out');
+    printLine(`Focus     : building fast, reading docs, shipping real things`, 'out');
+    printLine(`For the full version, use the <span class="hl">contact</span> command.`, 'cmt');
+  },
+
+  whoami(){
+    printLine(`guest — unauthenticated visitor. Privileges: read-only. Curiosity: unlimited.`, 'out');
+  },
+
+  clear(){
+    termOutput.innerHTML = '';
+  },
+
+  history(){
+    if(history.length === 0){ printLine(`no commands run yet.`, 'cmt'); return; }
+    history.forEach((h,i)=> printLine(`  ${i+1}  ${escapeHtml(h)}`, 'out'));
+  },
+
+  man(args){
+    const cmd = args[0];
+    const manual = {
+      help: "help — lists every available command, grouped by category.",
+      neofetch: "neofetch — prints a system-info style banner about this portfolio.",
+      osint: "osint — explains my current OSINT / ethical hacking learning, responsibly.",
+      hack: "hack <target> — purely cosmetic fake hacking sequence. No real network activity, ever.",
+      theme: "theme <color> — swaps the site's accent color. Options: cyan, magenta, amber, green.",
+      matrix: "matrix — full-screen falling code overlay. Press ESC to exit.",
+      sudo: "sudo <cmd> — you don't have permissions. You never will. That's the joke."
+    };
+    if(cmd && manual[cmd]){ printLine(manual[cmd], 'out'); }
+    else { printLine(`No manual entry for '${escapeHtml(cmd||'')}'. Try: help, neofetch, osint, hack, theme, matrix, sudo`, 'err'); }
+  },
+
+  ['uname'](args){
+    printLine(`AbhishekOS 1.0.0 portfolio-kernel #1 x86_64 GNU/Vibes`, 'out');
+  },
+
+  date(){
+    printLine(new Date().toString(), 'out');
+  },
+
+  ls(){
+    printLine(`about.txt  skills.json  learning.json  projects/  osint_notes.md  secrets/  coffee.log`, 'out');
+  },
+
+  pwd(){
+    printLine(`/home/guest/portfolio`, 'out');
+  },
+
+  theme(args){
+    const color = (args[0]||'').toLowerCase();
+    const valid = ['cyan','magenta','amber','green'];
+    if(!valid.includes(color)){
+      printLine(`usage: theme &lt;cyan|magenta|amber|green&gt;`, 'err');
+      return;
+    }
+    document.body.classList.remove('theme-magenta','theme-amber','theme-green');
+    if(color !== 'cyan') document.body.classList.add('theme-'+color);
+    printLine(`theme set to ${color}.`, 'ok');
+  },
+
+  matrix(){
+    printLine(`entering the matrix... press ESC or click close to exit.`, 'ok');
+    openMatrix();
+  },
+
+  hack(args){
+    const target = args.join(' ') || 'the mainframe';
+    const steps = [
+      `initializing fake_hack_module.py...`,
+      `spoofing coolness level... [OK]`,
+      `bypassing nothing in particular...`,
+      `establishing connection to ${escapeHtml(target)}...`,
+      `accessing classified cat pictures...`,
+      `ACCESS DENIED — this is a portfolio, not a heist movie.`
+    ];
+    steps.forEach((s,i)=> setTimeout(()=> printLine(s, i===steps.length-1 ? 'err' : 'out'), i*260));
+  },
+
+  nmap(args){
+    const target = args.join(' ') || '127.0.0.1';
+    printLine(`Starting fake Nmap scan against ${escapeHtml(target)}...`, 'out');
+    const ports = [
+      "22/tcp   open   ssh (probably not really)",
+      "80/tcp   open   http",
+      "443/tcp  open   https",
+      "1337/tcp closed elite-service",
+      "9999/tcp filtered good-vibes-only"
+    ];
+    ports.forEach((p,i)=> setTimeout(()=> printLine(p, 'out'), (i+1)*200));
+    setTimeout(()=> printLine(`Scan complete. This was entirely fake — no real scanning happened.`, 'cmt'), (ports.length+1)*200);
+  },
+
+  sudo(args){
+    if(args.join(' ').includes('unlock')){
+      unlockSecret();
+      return;
+    }
+    if(args.join(' ').includes('rm -rf')){
+      printLine(`nice try. this terminal has no filesystem to destroy. 🙂`, 'err');
+      return;
+    }
+    printLine(`guest is not in the sudoers file. This incident will be reported. (jk, it won't)`, 'err');
+  },
+
+  unlock(){
+    unlockSecret();
+  },
+
+  achievements(){
+    printLine(`Achievements found this session:`, 'out');
+    printLine(`  [${unlocked ? 'x' : ' '}] CURIOUS_HUMAN — unlocked the secret sector`, unlocked ? 'ok' : 'out');
+    printLine(`  [ ] KONAMI_CODE — try the classic cheat code`, 'out');
+    printLine(`  [ ] THEME_EXPLORER — try all four themes`, 'out');
+  },
+
+  coffee(){
+    const c = document.getElementById('statCoffee');
+    printLine(`Current coffee count: ${c ? c.textContent : '???'}. Trending upward. Always.`, 'out');
+  },
+
+  credits(){
+    printLine(`Built as a single index.html — no frameworks, no build step.`, 'out');
+    printLine(`Fonts: Orbitron, Share Tech Mono, JetBrains Mono (Google Fonts).`, 'out');
+    printLine(`Everything else — canvas particles, terminal, secret sector — hand-rolled vanilla JS.`, 'out');
+  },
+
+  password(){
+    printLine(`🔑 Vault password: <span class="hl">${CONFIG.vault.password}</span>`, 'ok');
+    printLine(`Scroll down to the Vault section and enter it to see the gemstone collection.`, 'cmt');
+  },
+
+  cat(args){
+    const file = args[0];
+    const files = {
+      'about.txt': () => this.about(),
+      'skills.json': () => this.skills(),
+      'learning.json': () => this.learning(),
+      'osint_notes.md': () => this.osint(),
+      'coffee.log': () => printLine(`error: coffee.log is currently being consumed`, 'err')
+    };
+    if(file && files[file]){ files[file](); return; }
+    printLine(`cat: ${escapeHtml(file||'(no file)')}: No such file or directory`, 'err');
+  },
+
+  echo(args){
+    printLine(escapeHtml(args.join(' ')), 'out');
+  },
+
+  konami(){
+    unlockSecret();
+  }
+};
+
+function unlockSecret(){
+  if(unlocked){
+    printLine(`sector already unlocked. Scroll down, it's still there.`, 'cmt');
+    return;
+  }
+  unlocked = true;
+  document.body.classList.add('unlocked');
+  printLine(`ACCESS GRANTED — hidden sector unlocked. Scroll down.`, 'ok');
+  showToast('[!] NEW SECTOR UNLOCKED');
+  setTimeout(()=>{
+    document.getElementById('secret').scrollIntoView({ behavior:'smooth', block:'center' });
+  }, 500);
+}
+
+function runCommand(raw){
+  const trimmed = raw.trim();
+  if(!trimmed) return;
+  printEcho(trimmed);
+  history.push(trimmed);
+  historyIdx = history.length;
+
+  const parts = trimmed.split(/\s+/);
+  const cmd = parts[0].toLowerCase();
+  const args = parts.slice(1);
+
+  if(COMMANDS[cmd]){
+    COMMANDS[cmd](args);
+  } else {
+    printLine(`command not found: ${escapeHtml(cmd)} — type <span class="hl">help</span>`, 'err');
+  }
+}
+
+termInput.addEventListener('keydown', (e)=>{
+  if(e.key === 'Enter'){
+    runCommand(termInput.value);
+    termInput.value = '';
+  } else if(e.key === 'ArrowUp'){
+    e.preventDefault();
+    if(historyIdx > 0){ historyIdx--; termInput.value = history[historyIdx] || ''; }
+  } else if(e.key === 'ArrowDown'){
+    e.preventDefault();
+    if(historyIdx < history.length){ historyIdx++; termInput.value = history[historyIdx] || ''; }
+  }
+});
+
+// welcome message
+printLine(`Portfolio Terminal v2.0.0 — type <span class="hl">help</span> to get started, or <span class="hl">neofetch</span> for a quick system banner.`, 'out');
+printLine(`Tip: not everything on this site is listed in the nav bar.`, 'cmt');
+
+// clicking terminal focuses input
+document.querySelector('.terminal').addEventListener('click', ()=> termInput.focus());
+
+/* ============================================================
+   MATRIX RAIN OVERLAY
+   ============================================================ */
+const matrixOverlay = document.getElementById('matrix-overlay');
+const matrixCanvas = document.getElementById('matrix-canvas');
+const matrixClose = document.getElementById('matrix-close');
+let matrixAnim = null;
+
+function openMatrix(){
+  matrixOverlay.classList.add('active');
+  const ctx = matrixCanvas.getContext('2d');
+  const resize = ()=>{
+    matrixCanvas.width = window.innerWidth;
+    matrixCanvas.height = window.innerHeight;
+  };
+  resize();
+  const chars = "アイウエオカキクケコ01アビシェクABHISHEK<>/*+-=";
+  const fontSize = 16;
+  const columns = Math.floor(matrixCanvas.width / fontSize);
+  const drops = new Array(columns).fill(1);
+
+  function draw(){
+    ctx.fillStyle = 'rgba(0,0,0,0.08)';
+    ctx.fillRect(0,0,matrixCanvas.width, matrixCanvas.height);
+    ctx.fillStyle = getComputedStyle(document.body).getPropertyValue('--accent').trim() || '#4df3ff';
+    ctx.font = fontSize + 'px monospace';
+    for(let i=0;i<drops.length;i++){
+      const text = chars[Math.floor(Math.random()*chars.length)];
+      ctx.fillText(text, i*fontSize, drops[i]*fontSize);
+      if(drops[i]*fontSize > matrixCanvas.height && Math.random() > 0.975){
+        drops[i] = 0;
+      }
+      drops[i]++;
+    }
+    matrixAnim = requestAnimationFrame(draw);
+  }
+  draw();
+  window.addEventListener('resize', resize);
+}
+function closeMatrix(){
+  matrixOverlay.classList.remove('active');
+  if(matrixAnim) cancelAnimationFrame(matrixAnim);
+}
+matrixClose.addEventListener('click', closeMatrix);
+document.addEventListener('keydown', (e)=>{
+  if(e.key === 'Escape') closeMatrix();
+});
+
+/* ============================================================
+   KONAMI EASTER EGG (bonus hidden unlock path)
+   ============================================================ */
+(function konami(){
+  const seq = ['ArrowUp','ArrowUp','ArrowDown','ArrowDown','ArrowLeft','ArrowRight','ArrowLeft','ArrowRight','b','a'];
+  let pos = 0;
+  document.addEventListener('keydown', (e)=>{
+    const key = e.key.length === 1 ? e.key.toLowerCase() : e.key;
+    if(key === seq[pos]) { pos++; } else { pos = (key === seq[0]) ? 1 : 0; }
+    if(pos === seq.length){
+      pos = 0;
+      unlockSecret();
+    }
+  });
+})();
+
+/* ============================================================================================
+   DEVELOPER MODE — a hidden cyberpunk "operating system" layered on top of the portfolio.
+
+   SECURITY NOTE (read this before changing passwords): this is a static, single-file site
+   with no backend, so there is no way to keep a secret truly server-side — anything checked
+   in the browser can eventually be reverse-engineered by a determined visitor. What's here
+   is a lightweight non-cryptographic hash (FNV-1a) compared client-side, which is enough to
+   stop a plain "view source" from handing over the password, but is NOT a real security
+   boundary. Treat everything past this gate as an easter egg, not a secret.
+   ============================================================================================ */
+
+/* ---- password hashing (FNV-1a, 32-bit) ---- */
+function dmHash(str){
+  let h = 0x811c9dc5;
+  for(let i=0;i<str.length;i++){
+    h ^= str.charCodeAt(i);
+    h = Math.imul(h, 0x01000193);
+  }
+  return (h >>> 0).toString(16).padStart(8,'0');
+}
+// To change a password: compute dmHash("yourNewPassword") in the console and paste the
+// result below. Default developer password: IGRUSROOT9. Default NODE_07 password: DEEPSIGNAL07.
+const DM_AUTH = {
+  developerHash: '6e14745c',
+  node07Hash: '6a9d49e6'
+};
+function verifyDeveloperPassword(pw){ return dmHash((pw||'').trim()) === DM_AUTH.developerHash; }
+function verifyNode07Password(pw){ return dmHash((pw||'').trim()) === DM_AUTH.node07Hash; }
+
+/* ---- state (localStorage) ---- */
+const DM_STATE_KEY = 'dm_state_v1';
+function dmLoadState(){
+  try{
+    const raw = localStorage.getItem(DM_STATE_KEY);
+    if(raw) return JSON.parse(raw);
+  }catch(e){}
+  return { unlocked:false, achievements:[], visitedNodes:[], node07Unlocked:false, expOpened:[], logsRead:[] };
+}
+function dmSaveState(){
+  try{ localStorage.setItem(DM_STATE_KEY, JSON.stringify(dmState)); }catch(e){}
+}
+let dmState = dmLoadState();
+
+/* ---- achievement definitions ---- */
+const DM_ACHIEVEMENTS = [
+  { id:'entered', label:'ENTERED DEVELOPER MODE', desc:'You found the developer layer.' },
+  { id:'igrus', label:'INITIALIZED IGRUS', desc:'IGRUS core spun up successfully.' },
+  { id:'terminal', label:'ACCESSED TERMINAL', desc:'Opened the developer terminal.' },
+  { id:'network', label:'EXPLORED NETWORK', desc:'Visited every known node.' },
+  { id:'lab', label:'OPENED EXPERIMENT LAB', desc:'Poked around the lab.' },
+  { id:'logs', label:'READ DEV LOGS', desc:'Actually read the dev logs.' },
+  { id:'classified', label:'FOUND CLASSIFIED FILE', desc:'Found NODE_07.lock in the filesystem.' },
+  { id:'node07found', label:'DISCOVERED NODE_07', desc:'Reached the NODE_07 gate.' },
+  { id:'root', label:'ROOT ACCESS', desc:'Cracked NODE_07 itself.' }
+];
+function dmUnlock(id){
+  if(dmState.achievements.includes(id)) return;
+  dmState.achievements.push(id);
+  dmSaveState();
+  const def = DM_ACHIEVEMENTS.find(a=>a.id===id);
+  if(def) showToast(`ACHIEVEMENT UNLOCKED — ${def.label}`);
+  dmRenderAchievements();
+}
+function dmRenderAchievements(){
+  const el = document.getElementById('dmAchievements');
+  if(!el) return;
+  el.innerHTML = DM_ACHIEVEMENTS.map(a=>{
+    const done = dmState.achievements.includes(a.id);
+    return `<div class="dm-ach-row ${done?'done':''}"><span class="dm-ach-check">[${done?'✓':' '}]</span><div><div>${a.label}</div><div style="font-size:0.66rem;color:var(--text-faint);margin-top:2px;">${a.desc}</div></div></div>`;
+  }).join('');
+}
+
+/* ---- network node definitions ---- */
+const DM_NODES = [
+  { id:'home', label:'HOME', x:12, y:50 },
+  { id:'about', label:'ABOUT', x:26, y:20 },
+  { id:'skills', label:'SKILLS', x:26, y:80 },
+  { id:'projects', label:'PROJECTS', x:45, y:12 },
+  { id:'igrus', label:'IGRUS', x:45, y:50 },
+  { id:'terminal', label:'TERMINAL', x:45, y:88 },
+  { id:'experiments', label:'EXPERIMENTS', x:65, y:28 },
+  { id:'developer', label:'DEVELOPER', x:65, y:70 },
+  { id:'node07', label:'NODE_07', x:86, y:50 }
+];
+const DM_NODE_LINKS = [
+  ['home','about'],['home','skills'],['about','projects'],['skills','terminal'],
+  ['projects','igrus'],['terminal','igrus'],['igrus','experiments'],['igrus','developer'],
+  ['experiments','node07'],['developer','node07']
+];
+function dmRenderNetwork(){
+  const wrap = document.getElementById('dmNetwork');
+  if(!wrap || wrap.dataset.rendered) return;
+  wrap.dataset.rendered = '1';
+  let svg = `<svg class="dm-net-svg" viewBox="0 0 100 100" preserveAspectRatio="none">`;
+  DM_NODE_LINKS.forEach(([a,b])=>{
+    const na = DM_NODES.find(n=>n.id===a), nb = DM_NODES.find(n=>n.id===b);
+    svg += `<line x1="${na.x}" y1="${na.y}" x2="${nb.x}" y2="${nb.y}" stroke="rgba(168,85,247,0.35)" stroke-width="0.3"/>`;
+  });
+  svg += `</svg>`;
+  wrap.innerHTML = svg;
+  DM_NODES.forEach(n=>{
+    const btn = document.createElement('button');
+    btn.className = 'dm-net-node' + (n.id === 'node07' ? ' locked' : '');
+    btn.style.left = n.x + '%';
+    btn.style.top = n.y + '%';
+    btn.textContent = n.id === 'node07' ? '🔐 NODE_07' : n.label;
+    if(dmState.visitedNodes.includes(n.id)) btn.classList.add('visited');
+    btn.addEventListener('click', ()=>{
+      if(!dmState.visitedNodes.includes(n.id)){
+        dmState.visitedNodes.push(n.id);
+        dmSaveState();
+        btn.classList.add('visited');
+      }
+      SiteAudio.beep(500 + Math.random()*300, 0.05, 'square', 0.03);
+      if(n.id === 'node07'){
+        dmSwitchPanel('node07-auth');
+      } else if(DM_NODES.filter(x=>x.id!=='node07').every(x=>dmState.visitedNodes.includes(x.id))){
+        dmUnlock('network');
+      }
+    });
+    wrap.appendChild(btn);
+  });
+}
+
+/* ---- experiment lab ---- */
+const DM_EXPERIMENTS = [
+  { id:'particles', name:'Particle Simulation', type:'VISUAL', lang:'JAVASCRIPT' },
+  { id:'glitch', name:'Glitch Text Generator', type:'TEXT', lang:'JAVASCRIPT' },
+  { id:'matrix', name:'Matrix Rain', type:'VISUAL', lang:'JAVASCRIPT' },
+  { id:'clock', name:'Cyberpunk Clock', type:'UI', lang:'JAVASCRIPT' }
+];
+function dmRenderExperiments(){
+  const el = document.getElementById('dmExperiments');
+  if(!el || el.dataset.rendered) return;
+  el.dataset.rendered = '1';
+  el.innerHTML = DM_EXPERIMENTS.map((e,i)=>`
+    <div class="dm-exp-card">
+      <h4>EXPERIMENT_0${i+1} — ${e.name}</h4>
+      <div class="dm-exp-meta">STATUS: ACTIVE&#10;TYPE: ${e.type}&#10;LANGUAGE: ${e.lang}</div>
+      <button class="btn" data-exp="${e.id}">Run</button>
+    </div>
+  `).join('');
+  el.querySelectorAll('[data-exp]').forEach(btn=>{
+    btn.addEventListener('click', ()=> dmRunExperiment(btn.dataset.exp));
+  });
+}
+function dmRunExperiment(id){
+  const modal = document.getElementById('dmExpModal');
+  const body = document.getElementById('dmExpModalBody');
+  modal.classList.add('show');
+  if(id === 'matrix'){
+    body.innerHTML = `<p style="color:var(--text-dim);font-size:0.8rem;margin-bottom:12px;">Launching the matrix rain overlay...</p>`;
+    modal.classList.remove('show');
+    openMatrix();
+    return;
+  }
+  if(id === 'particles'){
+    body.innerHTML = `<canvas id="dmExpCanvas" width="480" height="280" style="width:100%;border:1px solid var(--purple-dim);border-radius:6px;"></canvas>`;
+    const c = document.getElementById('dmExpCanvas');
+    const ctx = c.getContext('2d');
+    const pts = Array.from({length:80}, ()=>({ x:Math.random()*480, y:Math.random()*280, vx:(Math.random()-0.5)*1.4, vy:(Math.random()-0.5)*1.4 }));
+    let raf;
+    function tick(){
+      ctx.clearRect(0,0,480,280);
+      ctx.fillStyle = '#a855f7';
+      pts.forEach(p=>{
+        p.x += p.vx; p.y += p.vy;
+        if(p.x<0||p.x>480) p.vx*=-1;
+        if(p.y<0||p.y>280) p.vy*=-1;
+        ctx.globalAlpha = 0.7;
+        ctx.beginPath(); ctx.arc(p.x,p.y,1.6,0,Math.PI*2); ctx.fill();
+      });
+      raf = requestAnimationFrame(tick);
+    }
+    tick();
+    modal._cleanup = ()=> cancelAnimationFrame(raf);
+    return;
+  }
+  if(id === 'glitch'){
+    body.innerHTML = `
+      <p style="color:var(--text-dim);font-size:0.8rem;margin-bottom:10px;">Type something to glitch it:</p>
+      <input id="dmGlitchInput" type="text" placeholder="type here" style="width:100%;padding:10px;background:#0a0512;border:1px solid var(--purple-dim);color:var(--text);font-family:var(--font-term);margin-bottom:14px;">
+      <div id="dmGlitchOutput" style="font-family:var(--font-term);font-size:1.4rem;color:var(--purple);min-height:2em;text-shadow:2px 0 var(--magenta), -2px 0 var(--cyan);"></div>
+    `;
+    const glitchChars = '!<>-_\\/[]{}—=+*^?#________';
+    document.getElementById('dmGlitchInput').addEventListener('input', (e)=>{
+      const out = document.getElementById('dmGlitchOutput');
+      out.textContent = e.target.value.split('').map(ch => Math.random()<0.15 ? glitchChars[Math.floor(Math.random()*glitchChars.length)] : ch).join('');
+    });
+    return;
+  }
+  if(id === 'clock'){
+    body.innerHTML = `<div id="dmExpClock" style="font-family:var(--font-display);font-size:2.4rem;color:var(--purple);text-align:center;padding:30px 0;text-shadow:0 0 20px var(--purple);"></div>`;
+    function tick(){
+      document.getElementById('dmExpClock').textContent = new Date().toLocaleTimeString();
+    }
+    tick();
+    const iv = setInterval(tick, 1000);
+    modal._cleanup = ()=> clearInterval(iv);
+    return;
+  }
+}
+document.getElementById('dmExpModalClose').addEventListener('click', ()=>{
+  const modal = document.getElementById('dmExpModal');
+  if(modal._cleanup){ modal._cleanup(); modal._cleanup = null; }
+  modal.classList.remove('show');
+});
+
+/* ---- dev logs ---- */
+const DM_LOGS = [
+  { id:'log1', title:'DEV_LOG_001', status:'COMPLETE', body:'Started building.' },
+  { id:'log2', title:'DEV_LOG_002', status:'COMPLETE', body:'Something broke.\nFixed it.\nSomething else broke.' },
+  { id:'log3', title:'DEV_LOG_003', status:'IN PROGRESS', body:'Still learning.\nStill experimenting.\nStill building.' }
+];
+function dmRenderLogs(){
+  const el = document.getElementById('dmLogs');
+  if(!el || el.dataset.rendered) return;
+  el.dataset.rendered = '1';
+  el.innerHTML = DM_LOGS.map(l => `
+    <div class="dm-log-entry" data-log="${l.id}">
+      <div class="dm-log-head"><span>${l.title}</span><span>${l.status}</span></div>
+      <div class="dm-log-body">${l.body}</div>
+    </div>
+  `).join('');
+  el.querySelectorAll('.dm-log-entry').forEach(row=>{
+    row.addEventListener('click', ()=>{
+      row.classList.toggle('open');
+      dmUnlock('logs');
+    });
+  });
+}
+
+/* ---- developer DNA ---- */
+const DM_DNA = [
+  { label:'LOGIC', v:96 }, { label:'CURIOSITY', v:100 }, { label:'CREATIVITY', v:90 },
+  { label:'DEBUGGING', v:82 }, { label:'PROBLEM SOLVING', v:91 },
+  { label:'EXPERIMENTATION', v:97 }, { label:'COFFEE DEPENDENCY', v:100 }
+];
+document.getElementById('dmDnaScanBtn').addEventListener('click', function(){
+  const bars = document.getElementById('dmDnaBars');
+  const result = document.getElementById('dmDnaResult');
+  bars.innerHTML = DM_DNA.map(d => `
+    <div class="dm-dna-row"><span>${d.label}</span><div class="dm-dna-track"><div class="dm-dna-fill" data-v="${d.v}"></div></div><span>${d.v}%</span></div>
+  `).join('');
+  result.classList.remove('show');
+  this.disabled = true;
+  setTimeout(()=>{
+    bars.querySelectorAll('.dm-dna-fill').forEach(f=> f.style.width = f.dataset.v + '%');
+  }, 80);
+  setTimeout(()=>{
+    result.textContent = 'SCAN COMPLETE — PROFILE TYPE: BUILDER';
+    result.classList.add('show');
+    this.disabled = false;
+  }, 1400);
+});
+
+/* ---- system stats ---- */
+function dmRenderStats(){
+  const el = document.getElementById('dmStatsGrid');
+  if(!el) return;
+  const years = ((Date.now() - new Date(CONFIG.startDate).getTime()) / (365.25*24*3600*1000)).toFixed(1);
+  const current = (CONFIG.projects.find(p=>p.status==='In progress') || CONFIG.projects[0]).title;
+  const rows = [
+    ['PROJECTS BUILT', CONFIG.projects.length],
+    ['EXPERIMENTS', DM_EXPERIMENTS.length],
+    ['TECHNOLOGIES', CONFIG.skills.length + CONFIG.learning.length],
+    ['YEARS LEARNING', years],
+    ['CURRENT PROJECT', current]
+  ];
+  el.innerHTML = rows.map(([label,val])=>`<div class="dm-card"><div class="dm-card-label">${label}</div><div class="dm-card-value">${val}</div></div>`).join('');
+}
+
+/* ---- file system ---- */
+function dmRenderFiles(){
+  const el = document.getElementById('dmFiles');
+  if(!el || el.dataset.rendered) return;
+  el.dataset.rendered = '1';
+  const viewer = document.getElementById('dmFileViewer');
+  function fileRow(name, content, locked){
+    const row = document.createElement('div');
+    row.className = 'dm-file-row' + (locked ? ' dm-file-locked' : '');
+    row.textContent = (locked ? '🔒 ' : '📄 ') + name;
+    row.addEventListener('click', ()=>{
+      if(locked){
+        dmUnlock('classified');
+        dmSwitchPanel('node07-auth');
+        return;
+      }
+      viewer.textContent = content;
+    });
+    return row;
+  }
+  function folderLabel(name){
+    const div = document.createElement('div');
+    div.className = 'dm-file-folder';
+    div.textContent = '📁 ' + name;
+    return div;
+  }
+  el.innerHTML = '<div class="dm-file-folder">📁 /root/developer/</div>';
+  el.appendChild(fileRow('about.txt', 'Abhishek — programmer, creator, builder.'));
+  el.appendChild(fileRow('skills.json', JSON.stringify(CONFIG.skills.map(s=>s.name))));
+  el.appendChild(folderLabel('projects/'));
+  CONFIG.projects.forEach((p,i)=> el.appendChild(fileRow(`project_0${i+1}.exe — ${p.title}`, p.desc)));
+  el.appendChild(folderLabel('experiments/'));
+  DM_EXPERIMENTS.forEach(e => el.appendChild(fileRow(e.name.toLowerCase().replace(/\s+/g,'_') + '.js', `${e.name} — ${e.type}, ${e.lang}. Runnable from the Experiment Lab.`)));
+  el.appendChild(folderLabel('logs/'));
+  DM_LOGS.forEach(l => el.appendChild(fileRow(l.title.toLowerCase() + '.log', l.body)));
+  el.appendChild(folderLabel('classified/'));
+  el.appendChild(fileRow('NODE_07.lock', '', true));
+}
+
+/* ---- developer terminal ---- */
+function dmTermPrint(html, cls){
+  const out = document.getElementById('devTermOutput');
+  const row = document.createElement('div');
+  if(cls) row.classList.add(cls);
+  row.innerHTML = html;
+  out.appendChild(row);
+  out.scrollTop = out.scrollHeight;
+}
+const DM_TERM_COMMANDS = {
+  help(){
+    dmTermPrint('Available: help, about, skills, projects, network, achievements, experiments, logs, stats, igrus, status, clear', 'dm-hl-line');
+  },
+  about(){ dmTermPrint('Abhishek — programmer, creator, builder. This is the developer layer of the portfolio.'); },
+  skills(){ dmTermPrint(CONFIG.skills.map(s=>`${s.name}: ${s.level}%`).join('  |  ')); },
+  projects(){ CONFIG.projects.forEach((p,i)=> dmTermPrint(`[${i+1}] ${p.title} — ${p.status}`)); },
+  network(){ dmTermPrint(`${dmState.visitedNodes.length}/${DM_NODES.length-1} nodes explored. Visit the Network panel to see the map.`); },
+  achievements(){ dmTermPrint(`${dmState.achievements.length}/${DM_ACHIEVEMENTS.length} achievements unlocked.`); },
+  experiments(){ DM_EXPERIMENTS.forEach(e=> dmTermPrint(`${e.name} — ${e.type}`)); },
+  logs(){ DM_LOGS.forEach(l=> dmTermPrint(`${l.title}: ${l.status}`)); },
+  stats(){ dmTermPrint(`Projects: ${CONFIG.projects.length} | Technologies: ${CONFIG.skills.length + CONFIG.learning.length} | Experiments: ${DM_EXPERIMENTS.length}`); },
+  igrus(){ dmTermPrint('IGRUS CORE — ACTIVE. Core sync 98.4%. Threads: 12. Mode: OBSERVE.', 'dm-ok-line'); },
+  status(){ dmTermPrint('SYSTEM: ONLINE | ACCESS: DEVELOPER | SECURITY: LEVEL_03', 'dm-ok-line'); },
+  clear(){ document.getElementById('devTermOutput').innerHTML = ''; },
+  sudo(){ dmTermPrint('This incident has been logged. (Not really. Relax.)', 'dm-err-line'); },
+  hack(){ dmTermPrint('Initiating hack sequence... just kidding. Nothing to hack here.', 'dm-err-line'); },
+  shutdown(){ dmTermPrint('REQUEST DENIED.\nIGRUS refuses to shut down.', 'dm-err-line'); },
+  delete(){ dmTermPrint('REQUEST DENIED.\nThere is nothing here for you to delete.', 'dm-err-line'); },
+  root(){ dmTermPrint('You already found the root of this thing. It\'s called NODE_07.', 'dm-hl-line'); }
+};
+function dmTermRun(raw){
+  const trimmed = raw.trim();
+  if(!trimmed) return;
+  dmTermPrint(`<span style="color:var(--purple)">developer@igrus:~$</span> ${escapeHtml(trimmed)}`);
+  const cmd = trimmed.split(/\s+/)[0].toLowerCase();
+  if(DM_TERM_COMMANDS[cmd]) DM_TERM_COMMANDS[cmd]();
+  else dmTermPrint(`command not found: ${escapeHtml(cmd)}`, 'dm-err-line');
+}
+
+/* ---- panel switching ---- */
+function dmSwitchPanel(name){
+  document.querySelectorAll('.dm-nav-item').forEach(b=> b.classList.toggle('active', b.dataset.panel === name));
+  document.querySelectorAll('.dm-panel').forEach(p=> p.classList.toggle('active', p.dataset.panel === name));
+  if(name === 'terminal'){ dmUnlock('terminal'); document.getElementById('devTermInput').focus(); }
+  if(name === 'network') dmRenderNetwork();
+  if(name === 'lab'){ dmRenderExperiments(); dmUnlock('lab'); }
+  if(name === 'logs') dmRenderLogs();
+  if(name === 'stats') dmRenderStats();
+  if(name === 'files') dmRenderFiles();
+  if(name === 'node07-auth'){
+    dmUnlock('node07found');
+    if(dmState.node07Unlocked){ dmSwitchPanel('node07'); }
+  }
+  document.getElementById('devSidebar').classList.remove('open');
+}
+
+/* ---- dev boot sequence ---- */
+function dmRunBoot(cb){
+  const overlay = document.getElementById('devBootOverlay');
+  const linesEl = document.getElementById('devBootLines');
+  linesEl.innerHTML = '';
+  overlay.classList.add('show');
+  const steps = [
+    'LOADING DEV_KERNEL...            [████░░░░░░]',
+    'LOADING PROJECT DATABASE...      [██████░░░░]',
+    'LOADING EXPERIMENT LAB...        [████████░░]',
+    'LOADING NETWORK...               [█████████░]',
+    'CONNECTING IGRUS...              [██████████]',
+    '100%'
+  ];
+  let i = 0;
+  function next(){
+    if(i >= steps.length){
+      const final = document.createElement('div');
+      final.className = 'dm-final';
+      final.textContent = 'DEVELOPER ENVIRONMENT ONLINE.';
+      linesEl.appendChild(final);
+      SiteAudio.beep(880,0.2,'sine',0.06);
+      setTimeout(()=>{ overlay.classList.remove('show'); cb(); }, 700);
+      return;
+    }
+    const row = document.createElement('div');
+    row.className = 'dm-bar';
+    row.textContent = steps[i];
+    linesEl.appendChild(row);
+    SiteAudio.beep(300 + i*80, 0.05, 'square', 0.03);
+    i++;
+    setTimeout(next, 320);
+  }
+  setTimeout(next, 200);
+}
+
+/* ---- NODE_07 sequence ---- */
+function dmRunNode07(){
+  dmState.node07Unlocked = true;
+  dmSaveState();
+  dmUnlock('root');
+  dmSwitchPanel('node07');
+
+  const connectEl = document.getElementById('dmNode7Connect');
+  const msgEl = document.getElementById('dmNode7Message');
+  const igrusEl = document.getElementById('dmNode7Igrus');
+  const igrusLines = document.getElementById('dmNode7IgrusLines');
+  connectEl.innerHTML = '';
+  msgEl.style.display = 'none';
+  igrusEl.style.display = 'none';
+  msgEl.textContent = '';
+  igrusLines.innerHTML = '';
+
+  const connectSteps = ['NODE_07', 'CONNECTION ESTABLISHED', 'SECURE CHANNEL OPEN', 'IGRUS ONLINE'];
+  let i = 0;
+  function nextConnect(){
+    if(i >= connectSteps.length){
+      setTimeout(typeMessage, 700);
+      return;
+    }
+    const row = document.createElement('div');
+    row.textContent = connectSteps[i];
+    connectEl.appendChild(row);
+    SiteAudio.beep(200 + i*100, 0.1, 'sine', 0.04);
+    i++;
+    setTimeout(nextConnect, 500);
+  }
+  setTimeout(nextConnect, 300);
+
+  const personalMessage = `Hey.
+
+Great.
+
+I'm genuinely glad you found this.
+
+Most people probably stopped exploring
+a while ago.
+
+But you kept going.
+
+You found the developer layer.
+You explored the system.
+
+And somehow...
+
+you made it to NODE_07.
+
+This isn't another section of the portfolio.
+
+It's just a small message from me
+to the person curious enough
+to keep looking.
+
+If you're reading this,
+
+you officially went deeper
+than I expected most people to.`;
+
+  function typeMessage(){
+    msgEl.style.display = 'block';
+    let idx = 0;
+    function type(){
+      if(idx <= personalMessage.length){
+        msgEl.textContent = personalMessage.slice(0, idx);
+        idx += 2;
+        setTimeout(type, 14);
+      } else {
+        setTimeout(showIgrusFinal, 900);
+      }
+    }
+    type();
+  }
+
+  function showIgrusFinal(){
+    igrusEl.style.display = 'block';
+    const lines = [
+      '> NODE_07 exploration complete.',
+      '> Connection remains stable.',
+      '> The primary interface is ready.',
+      '> Shall I return you to the home system?'
+    ];
+    let j = 0;
+    function nextLine(){
+      if(j >= lines.length){
+        document.getElementById('dmReturnHome').style.display = 'inline-block';
+        return;
+      }
+      const row = document.createElement('div');
+      row.textContent = lines[j];
+      igrusLines.appendChild(row);
+      SiteAudio.beep(500, 0.05, 'square', 0.02);
+      j++;
+      setTimeout(nextLine, 500);
+    }
+    nextLine();
+  }
+}
+
+function dmReturnHome(){
+  const room = document.getElementById('dmNode7Room');
+  room.innerHTML = `<div class="dm-node7-igrus-lines" style="font-size:0.95rem;"></div>`;
+  const lines = ['IGRUS:', 'Understood.', 'Closing secure channel...', 'Disconnecting NODE_07...', 'Restoring primary interface...', 'Connection closed.', 'Welcome back.'];
+  const box = room.querySelector('div');
+  let i = 0;
+  function next(){
+    if(i >= lines.length){
+      setTimeout(()=>{
+        document.getElementById('devModeApp').classList.remove('show');
+        window.scrollTo({ top:0, behavior:'smooth' });
+      }, 700);
+      return;
+    }
+    const row = document.createElement('div');
+    row.textContent = lines[i];
+    box.appendChild(row);
+    SiteAudio.beep(300 + i*30, 0.08, 'sine', 0.03);
+    i++;
+    setTimeout(next, 450);
+  }
+  next();
+}
+
+/* ---- wiring ---- */
+document.getElementById('devModeBtn').addEventListener('click', ()=>{
+  SiteAudio.ensure();
+  // Always require the developer password on every entry.
+  // dmState.unlocked is still kept for achievements, but it never bypasses authentication.
+  document.getElementById('devAuthOverlay').classList.add('show');
+  const input = document.getElementById('devPasswordInput');
+  input.value = '';
+  input.focus();
+});
+document.getElementById('devAuthClose').addEventListener('click', ()=>{
+  document.getElementById('devAuthOverlay').classList.remove('show');
+});
+
+function dmOpenApp(){
+  document.getElementById('devModeApp').classList.add('show');
+  document.getElementById('dmProjCount').textContent = CONFIG.projects.length;
+  document.getElementById('dmTechCount').textContent = CONFIG.skills.length + CONFIG.learning.length;
+  document.getElementById('dmExpCount').textContent = DM_EXPERIMENTS.length;
+  dmUnlock('entered');
+  dmUnlock('igrus');
+  dmRenderAchievements();
+}
+
+function dmTryAuth(){
+  const input = document.getElementById('devPasswordInput');
+  const statusEl = document.getElementById('devAuthStatus');
+  const errorEl = document.getElementById('devAuthError');
+  if(verifyDeveloperPassword(input.value)){
+    dmState.unlocked = true;
+    dmSaveState();
+    statusEl.textContent = '● CREDENTIAL ACCEPTED';
+    statusEl.classList.remove('dm-fail');
+    errorEl.textContent = '';
+    SiteAudio.sweep(200, 900, 0.3, 0.05);
+    setTimeout(()=>{
+      document.getElementById('devAuthOverlay').classList.remove('show');
+      input.value = '';
+      statusEl.textContent = '● WAITING FOR CREDENTIAL';
+      dmRunBoot(dmOpenApp);
+    }, 900);
+  } else {
+    statusEl.textContent = '● AUTHENTICATION FAILED';
+    statusEl.classList.add('dm-fail');
+    errorEl.textContent = 'ACCESS DENIED. INVALID DEVELOPER CREDENTIAL.';
+    input.classList.remove('dm-shake');
+    void input.offsetWidth;
+    input.classList.add('dm-shake');
+    SiteAudio.beep(140, 0.15, 'sawtooth', 0.05);
+    input.value = '';
+    input.focus();
+  }
+}
+document.getElementById('devAuthSubmit').addEventListener('click', dmTryAuth);
+document.getElementById('devPasswordInput').addEventListener('keydown', (e)=>{ if(e.key==='Enter') dmTryAuth(); });
+
+document.getElementById('devModeExit').addEventListener('click', ()=>{
+  document.getElementById('devModeApp').classList.remove('show');
+});
+document.getElementById('devModeToggleSidebar').addEventListener('click', ()=>{
+  document.getElementById('devSidebar').classList.toggle('open');
+});
+document.querySelectorAll('.dm-nav-item').forEach(btn=>{
+  btn.addEventListener('click', ()=> dmSwitchPanel(btn.dataset.panel));
+});
+
+document.getElementById('devTermInput').addEventListener('keydown', (e)=>{
+  if(e.key === 'Enter' && e.target.value.trim()){
+    dmTermRun(e.target.value);
+    e.target.value = '';
+  }
+});
+
+function dmTryNode07(){
+  const input = document.getElementById('node07Input');
+  const errorEl = document.getElementById('node07Error');
+  if(verifyNode07Password(input.value)){
+    errorEl.textContent = '';
+    input.value = '';
+    dmRunNode07();
+  } else {
+    errorEl.textContent = 'ACCESS DENIED. INVALID CREDENTIAL. ATTEMPT LOGGED BY IGRUS.';
+    input.classList.remove('dm-shake');
+    void input.offsetWidth;
+    input.classList.add('dm-shake');
+    SiteAudio.beep(140, 0.15, 'sawtooth', 0.05);
+    input.value = '';
+  }
+}
+document.getElementById('node07Submit').addEventListener('click', dmTryNode07);
+document.getElementById('node07Input').addEventListener('keydown', (e)=>{ if(e.key==='Enter') dmTryNode07(); });
+document.getElementById('dmReturnHome').addEventListener('click', dmReturnHome);
+
+/* live clock in the dev-mode topbar */
+setInterval(()=>{
+  const el = document.getElementById('devClock');
+  if(el) el.textContent = new Date().toLocaleTimeString();
+}, 1000);
+</script>
+</body>
+</html>
